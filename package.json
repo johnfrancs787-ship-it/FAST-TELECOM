@@ -1,0 +1,16 @@
+
+{
+  "name": "communication-platform",
+  "version": "1.0.0",
+  "private": true,
+  "workspaces": [
+    "apps/api",
+    "apps/client",
+    "apps/admin"
+  ],
+  "scripts": {
+    "dev:api": "npm run dev -w apps/api",
+    "build:api": "npm run build -w apps/api",
+    "start:api": "npm run start -w apps/api"
+  }
+}
