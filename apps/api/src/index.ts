@@ -4,6 +4,7 @@ import express from "express";
 import cors from "cors";
 import helmet from "helmet";
 import rateLimit from "express-rate-limit";
+import adminRoutes from "./routes/admin";
 
 import { db } from "./config/db";
 import authRoutes from "./routes/auth";
@@ -23,6 +24,7 @@ app.use(cors({
 }));
 
 app.use(express.json({ limit: "100kb" }));
+app.use("/api/admin", adminRoutes);
 
 app.use(rateLimit({
   windowMs: 60 * 1000,
