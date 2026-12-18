@@ -1,0 +1,87 @@
+
+import { useState } from "react";
+import "./App.css";
+
+type Menu = "home" | "profile" | "services" | "support";
+
+export default function App() {
+  const [menu, setMenu] = useState<Menu>("home");
+
+  const buttons = [
+    { emoji: "👤", label: "Mon profil", action: "profile" as Menu },
+    { emoji: "📡", label: "Nos services", action: "services" as Menu },
+    { emoji: "🎧", label: "Support", action: "support" as Menu },
+  ];
+
+  return (
+    <main className="app">
+      <header className="topbar">
+        <div className="logo">⚡ FST-CALL</div>
+        <span className="online">● ONLINE</span>
+      </header>
+
+      <section className="welcome">
+        <div className="welcome-icon">🚀</div>
+        <h1>Bienvenue sur FST-CALL</h1>
+        <p>Votre plateforme de communication</p>
+      </section>
+
+      <section className="balance">
+        <p>💰 SOLDE PRINCIPAL</p>
+        <h2>0.00 €</h2>
+        <span>Votre compte FST-CALL</span>
+      </section>
+
+      <section className="quick-stats">
+        <div>📨<strong>0.00 €</strong><small>Solde SMS</small></div>
+        <div>☎️<strong>0.00 €</strong><small>Solde téléphone</small></div>
+      </section>
+
+      {menu === "home" && (
+        <section className="menu">
+          <h2>✨ Menu principal</h2>
+          {buttons.map((button) => (
+            <button key={button.action} onClick={() => setMenu(button.action)}>
+              <span>{button.emoji}</span>
+              {button.label}
+              <span className="arrow">›</span>
+            </button>
+          ))}
+        </section>
+      )}
+
+      {menu === "profile" && (
+        <section className="panel">
+          <h2>👤 Mon profil</h2>
+          <p>Compte : Client</p>
+          <p>💰 Solde principal : 0.00 €</p>
+          <p>📨 Solde SMS : 0.00 €</p>
+          <p>☎️ Solde téléphone : 0.00 €</p>
+          <p>🎫 Mes licences : Aucune</p>
+          <button onClick={() => setMenu("home")}>⬅️ Retour</button>
+        </section>
+      )}
+
+      {menu === "services" && (
+        <section className="panel">
+          <h2>📡 Nos services</h2>
+          <p>📨 Services SMS</p>
+          <p>☎️ Téléphonie professionnelle</p>
+          <p>🌍 Numéros virtuels autorisés</p>
+          <p>📊 Historique et statistiques</p>
+          <button onClick={() => setMenu("home")}>⬅️ Retour</button>
+        </section>
+      )}
+
+      {menu === "support" && (
+        <section className="panel">
+          <h2>🎧 Assistance</h2>
+          <p>Notre équipe est disponible pour vous aider.</p>
+          <button onClick={() => setMenu("home")}>⬅️ Retour</button>
+        </section>
+      )}
+
+      <footer>⚡ FST-CALL · Communication nouvelle génération</footer>
+    </main>
+  );
+}
