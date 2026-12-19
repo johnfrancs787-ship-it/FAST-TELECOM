@@ -17,7 +17,7 @@ app.use(cors({
   origin: [
     process.env.CLIENT_URL,
     process.env.ADMIN_URL
-  ].filter(Boolean),
+  ].filter((origin): origin is string => Boolean(origin)),
   methods: ["GET", "POST", "PATCH", "DELETE"],
   allowedHeaders: ["Content-Type", "Authorization"]
 }));

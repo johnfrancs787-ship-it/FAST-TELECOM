@@ -1,1 +1,21 @@
-# FAST-TELECOM
+# FST-CALL
+
+FST-CALL combines a Telegram bot with a Telegram Mini App for client accounts, balances, licences, transaction history and support tickets.
+
+## Configuration
+
+1. Configure the API using the root `.env.example`, apply `database/schema.sql`, and start the API with `npm run dev:api`.
+2. Copy `apps/client/.env.example` to `apps/client/.env` and set `VITE_API_URL` to the public API origin. Build the client with `npm run build --workspace=apps/client`.
+3. Configure the bot with `TELEGRAM_BOT_TOKEN` and `CLIENT_URL` (the Mini App HTTPS URL), then start it with `npm run dev:bot`.
+4. Configure the same Mini App HTTPS URL in BotFather. The Mini App authenticates using Telegram `initData`; account API requests require the resulting short-lived bearer token.
+
+Outside Telegram, the client displays a read-only preview. Creating support tickets and loading live account data require opening it from the bot.
+
+## Available client actions
+
+- View account details, balances and licences.
+- Review the 50 most recent transactions.
+- Create and review support tickets.
+- Browse professional messaging and verified telephony service information.
+
+Messaging is described for opted-in recipients and phone services use verified identities. Automated calling, caller-ID spoofing and OTP collection are not part of this application.
