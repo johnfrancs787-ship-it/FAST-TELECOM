@@ -725,10 +725,223 @@ function P1Page() {
   );
 }
 
+function SipPage() {
+  const [provider, setProvider] = useState("");
+  const [host, setHost] = useState("");
+  const [port, setPort] = useState("5060");
+  const [protocol, setProtocol] = useState("UDP");
+  const [username, setUsername] = useState("");
+  const [password, setPassword] = useState("");
+
+  return (
+    <div className="page-content">
+      <section className="content-card">
+        <div className="card-title-row">
+          <span className="card-title-icon"><Network size={20} /></span>
+          <div>
+            <h2>Mes comptes SIP</h2>
+            <p>Configurez vos propres fournisseurs de téléphonie.</p>
+          </div>
+        </div>
+
+        <div className="module-notice">
+          <ShieldCheck size={18} /> Vos identifiants SIP devront être stockés de manière sécurisée côté serveur. Ne partagez jamais votre mot de passe SIP.
+        </div>
+
+        <form className="module-form" onSubmit={(event) => event.preventDefault()}>
+          <label htmlFor="sip-provider">Nom du fournisseur</label>
+          <input
+            id="sip-provider"
+            value={provider}
+            onChange={(event) => setProvider(event.target.value)}
+            placeholder="Ex. Mon fournisseur SIP"
+          />
+
+          <label htmlFor="sip-host">Serveur SIP / Proxy</label>
+          <input
+            id="sip-host"
+            value={host}
+            onChange={(event) => setHost(event.target.value)}
+            placeholder="Ex. sip.exemple.com"
+          />
+
+          <label htmlFor="sip-port">Port</label>
+          <input
+            id="sip-port"
+            type="number"
+            min="1"
+            max="65535"
+            value={port}
+            onChange={(event) => setPort(event.target.value)}
+          />
+
+          <label htmlFor="sip-protocol">Protocole</label>
+          <select
+            id="sip-protocol"
+            value={protocol}
+            onChange={(event) => setProtocol(event.target.value)}
+          >
+            <option value="UDP">UDP</option>
+            <option value="TCP">TCP</option>
+            <option value="TLS">TLS</option>
+          </select>
+
+          <label htmlFor="sip-username">Identifiant SIP</label>
+          <input
+            id="sip-username"
+            value={username}
+            onChange={(event) => setUsername(event.target.value)}
+            placeholder="Votre identifiant SIP"
+          />
+
+          <label htmlFor="sip-password">Mot de passe SIP</label>
+          <input
+            id="sip-password"
+            type="password"
+            autoComplete="new-password"
+            value={password}
+            onChange={(event) => setPassword(event.target.value)}
+            placeholder="Votre mot de passe SIP"
+          />
+
+          <button
+            className="primary-button"
+            type="button"
+            disabled={!provider.trim() || !host.trim() || !username.trim() || !password.trim()}
+          >
+            <Plus size={17} /> Ajouter le compte SIP
+          </button>
+
+          <p className="module-notice">
+            Interface de préparation : le test de connexion, l'enregistrement et la modification seront activés après connexion de l'API SIP.
+          </p>
+        </form>
+      </section>
+
+      <section className="content-card">
+        <div className="card-title-row">
+          <span className="card-title-icon"><Wifi size={20} /></span>
+          <div>
+            <h2>Fournisseurs configurés</h2>
+            <p>État des connexions SIP de votre compte.</p>
+          </div>
+        </div>
+        <div className="module-empty">
+          <AnimatedEmoji>🔌</AnimatedEmoji>
+          <strong>Aucun compte SIP enregistré</strong>
+          <p>Vos fournisseurs apparaîtront ici après activation de la sauvegarde sécurisée.</p>
+        </div>
+      </section>
+    </div>
+  );
+}
+
+function DidPage({ onNavigate }: { onNavigate: (page: Page) => void }) {
+  const [country, setCountry] = useState("");
+  const [numberType, setNumberType] = useState("local");
+
+  return (
+    <div className="page-content">
+      <section className="content-card">
+        <div className="card-title-row">
+          <span className="card-title-icon"><Globe2 size={20} /></span>
+          <div>
+            <h2>Numéros DID</h2>
+            <p>Consultez et demandez des numéros professionnels.</p>
+          </div>
+        </div>
+
+        <div className="module-grid">
+          <article className="module-card">
+            <AnimatedEmoji>🌍</AnimatedEmoji>
+            <h3>Couverture internationale</h3>
+            <p>Consultez les pays disponibles auprès des fournisseurs connectés.</p>
+          </article>
+          <article className="module-card">
+            <AnimatedEmoji>📞</AnimatedEmoji>
+            <h3>Numéros entrants</h3>
+            <p>Recevez les appels sur vos lignes professionnelles.</p>
+          </article>
+        </div>
+
+        <form className="module-form" onSubmit={(event) => event.preventDefault()}>
+          <label htmlFor="did-country">Pays souhaité</label>
+          <select
+            id="did-country"
+            value={country}
+            onChange={(event) => setCountry(event.target.value)}
+          >
+            <option value="">Sélectionner un pays</option>
+            <option value="CH">Suisse</option>
+            <option value="BE">Belgique</option>
+            <option value="FR">France</option>
+            <option value="LU">Luxembourg</option>
+            <option value="CA">Canada</option>
+            <option value="US">États-Unis</option>
+            <option value="GB">Royaume-Uni</option>
+            <option value="DE">Allemagne</option>
+          </select>
+
+          <label htmlFor="did-type">Type de numéro</label>
+          <select
+            id="did-type"
+            value={numberType}
+            onChange={(event) => setNumberType(event.target.value)}
+          >
+            <option value="local">Numéro local</option>
+            <option value="national">Numéro national</option>
+            <option value="toll-free">Numéro gratuit</option>
+          </select>
+
+          <button
+            className="primary-button"
+            type="button"
+            disabled={!country}
+            onClick={() => onNavigate("support")}
+          >
+            Demander la disponibilité <ArrowUpRight size={17} />
+          </button>
+          <p className="module-notice">
+            La disponibilité, les tarifs, les frais mensuels et le nombre de canaux seront affichés à partir du catalogue réel des fournisseurs.
+          </p>
+        </form>
+      </section>
+
+      <section className="content-card">
+        <div className="card-title-row">
+          <span className="card-title-icon"><PhoneCall size={20} /></span>
+          <div>
+            <h2>Mes numéros DID</h2>
+            <p>Vos numéros commandés et leurs renouvellements.</p>
+          </div>
+        </div>
+        <div className="module-empty">
+          <AnimatedEmoji>📱</AnimatedEmoji>
+          <strong>Aucun numéro DID enregistré</strong>
+          <p>Vos lignes apparaîtront ici après activation du catalogue et du système de commande.</p>
+        </div>
+      </section>
+    </div>
+  );
+}
+
 export default function App() {
   const [page, setPage] = useState<Page>(() => {
     const requestedPage = new URLSearchParams(window.location.search).get("page");
-    const pages: Page[] = ["home", "profile", "licenses", "history", "stats", "agents", "services", "support"];
+    const pages: Page[] = [
+  "home",
+  "profile",
+  "licenses",
+  "history",
+  "stats",
+  "agents",
+  "services",
+  "support",
+  "campaigns",
+  "p1",
+  "sip",
+  "did",
+];
     return pages.find((candidate) => candidate === requestedPage) || "home";
   });
   const [sidebarOpen, setSidebarOpen] = useState(false);
