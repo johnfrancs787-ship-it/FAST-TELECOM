@@ -15,6 +15,7 @@ Outside Telegram, the client displays a read-only preview. Creating support tick
 
 - View account details, balances and licences.
 - Review the 50 most recent transactions.
+- Review account statistics and the active support-agent directory.
 - Create and review support tickets.
 - Browse professional messaging and verified telephony service information.
 

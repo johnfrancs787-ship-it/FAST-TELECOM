@@ -31,19 +31,45 @@ const mainMenu = () =>
       Markup.button.callback("📈 Activité", "stats")
     ],
     [
+      Markup.button.callback("🎫 Mes licences", "licenses"),
       Markup.button.callback("🎧 Support", "support"),
-      Markup.button.callback("❔ Aide", "help")
+      Markup.button.callback("👥 Agents", "agents")
     ]
+  ]);
+
+const startMenu = () =>
+  Markup.inlineKeyboard([
+    [Markup.button.webApp("📱 Continuer dans la Mini App", webAppUrl)],
+    [Markup.button.callback("💬 Continuer dans le bot", "bot_continue")]
+  ]);
+
+const botMenu = () =>
+  Markup.inlineKeyboard([
+    [
+      Markup.button.callback("👤 Mon profil", "profile"),
+      Markup.button.callback("💰 Mes soldes", "recharge")
+    ],
+    [
+      Markup.button.callback("🔗 Nos services", "services"),
+      Markup.button.callback("📊 Statistiques", "stats")
+    ],
+    [
+      Markup.button.callback("🎫 Mes licences", "licenses"),
+      Markup.button.callback("👥 Agents support", "agents"),
+      Markup.button.callback("🎧 Support", "support")
+    ],
+    [Markup.button.webApp("📱 Ouvrir la Mini App", webAppUrl)]
   ]);
 
 bot.start(async (ctx) => {
   const firstName = ctx.from.first_name || "Utilisateur";
 
   await ctx.reply(
-    `⚡ Bienvenue ${firstName} sur FST-CALL !\n\n` +
-    "Votre espace de communications professionnelles : consultez votre compte, vos licences et l’assistance depuis une seule interface.\n\n" +
-    "Choisissez une option pour continuer.",
-    mainMenu()
+    `⚡✨ Bienvenue ${firstName} sur FST-CALL !\n\n` +
+    "📡 Votre plateforme de communications.\n" +
+    "💎 Gérez vos services depuis une seule interface.\n\n" +
+    "🚀 Choisissez comment continuer : dans le bot ou la Mini App.",
+    startMenu()
   );
 });
 
@@ -69,9 +95,20 @@ bot.command("help", async (ctx) => {
     "✨ **Centre d’aide FST-CALL**\n\n" +
     "/start — Démarrer le bot\n" +
     "/menu — Afficher le menu principal\n" +
+    "/stats — Statistiques du compte\n" +
+    "/agents — Agents support\n" +
     "/id — Afficher votre identifiant Telegram\n" +
     "/help — Afficher cette aide",
     { parse_mode: "Markdown", ...mainMenu() }
+  );
+});
+
+bot.action("bot_continue", async (ctx) => {
+  await ctx.answerCbQuery();
+  await ctx.reply(
+    "💬 **Tu continues dans le bot FST-CALL.**\n\n" +
+    "Choisis une rubrique ci-dessous. Tu peux aussi ouvrir la Mini App à tout moment.",
+    { parse_mode: "Markdown", ...botMenu() }
   );
 });
 
@@ -84,6 +121,17 @@ bot.action("profile", async (ctx) => {
       ...Markup.inlineKeyboard([
         [Markup.button.webApp("👤 Ouvrir mon profil", appUrl("profile"))]
       ])
+    }
+  );
+});
+
+bot.action("licenses", async (ctx) => {
+  await ctx.answerCbQuery();
+  await ctx.reply(
+    "🎫 **Mes licences**\n\nConsulte l’état de tes licences dans ton espace client FST-CALL.",
+    {
+      parse_mode: "Markdown",
+      ...Markup.inlineKeyboard([[Markup.button.webApp("🎫 Voir mes licences", appUrl("licenses"))]])
     }
   );
 });
@@ -104,11 +152,12 @@ bot.action("services", async (ctx) => {
 bot.action("recharge", async (ctx) => {
   await ctx.answerCbQuery();
   await ctx.reply(
-    "💳 **Soldes & rechargement**\n\nConsultez vos soldes et contactez l’assistance pour connaître les modalités de rechargement disponibles.",
+    "💰 **Soldes & rechargement**\n\nConsulte tes soldes depuis ton profil. Pour connaître les modalités de rechargement disponibles, contacte l’assistance.",
     {
       parse_mode: "Markdown",
       ...Markup.inlineKeyboard([
-        [Markup.button.webApp("💳 Contacter le support", appUrl("support"))]
+        [Markup.button.webApp("💰 Voir mes soldes", appUrl("profile"))],
+        [Markup.button.webApp("🎧 Contacter le support", appUrl("support"))]
       ])
     }
   );
@@ -117,12 +166,41 @@ bot.action("recharge", async (ctx) => {
 bot.action("stats", async (ctx) => {
   await ctx.answerCbQuery();
   await ctx.reply(
-    "📈 **Activité du compte**\n\nRetrouvez les informations de votre compte et l’état de vos services dans votre espace FST-CALL.",
+    "📊 **Statistiques du compte**\n\nConsulte tes soldes, tes transactions, tes licences actives et tes demandes support dans ton espace FST-CALL.",
     {
       parse_mode: "Markdown",
-      ...Markup.inlineKeyboard([
-        [Markup.button.webApp("📈 Voir mon activité", appUrl("history"))]
-      ])
+      ...Markup.inlineKeyboard([[Markup.button.webApp("📊 Ouvrir mes statistiques", appUrl("stats"))]])
+    }
+  );
+});
+
+bot.action("agents", async (ctx) => {
+  await ctx.answerCbQuery();
+  await ctx.reply(
+    "👥 **Agents support**\n\nRetrouve les informations de l’équipe support et ouvre un ticket depuis ton espace FST-CALL.",
+    {
+      parse_mode: "Markdown",
+      ...Markup.inlineKeyboard([[Markup.button.webApp("👥 Voir les agents", appUrl("agents"))]])
+    }
+  );
+});
+
+bot.command("agents", async (ctx) => {
+  await ctx.reply(
+    "👥 **Agents support**\n\nRetrouve les informations de l’équipe support et ouvre un ticket depuis ton espace FST-CALL.",
+    {
+      parse_mode: "Markdown",
+      ...Markup.inlineKeyboard([[Markup.button.webApp("👥 Voir les agents", appUrl("agents"))]])
+    }
+  );
+});
+
+bot.command("stats", async (ctx) => {
+  await ctx.reply(
+    "📊 **Statistiques du compte**\n\nConsulte tes soldes, tes transactions, tes licences actives et tes demandes support.",
+    {
+      parse_mode: "Markdown",
+      ...Markup.inlineKeyboard([[Markup.button.webApp("📊 Ouvrir mes statistiques", appUrl("stats"))]])
     }
   );
 });
@@ -161,7 +239,9 @@ async function startBot() {
     { command: "start", description: "Démarrer FST-CALL" },
     { command: "menu", description: "Afficher le menu principal" },
     { command: "id", description: "Mon identifiant Telegram" },
-    { command: "help", description: "Centre d’aide" }
+    { command: "help", description: "Centre d’aide" },
+    { command: "agents", description: "Agents support" },
+    { command: "stats", description: "Statistiques du compte" }
   ]);
 
   await bot.launch();

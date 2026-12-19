@@ -5,6 +5,7 @@ import {
   ArrowDownLeft,
   ArrowUpRight,
   Bell,
+  BarChart3,
   Check,
   ChevronDown,
   CircleHelp,
@@ -19,11 +20,12 @@ import {
   Phone,
   Radio,
   UserRound,
+  Users,
   X,
   type LucideIcon,
 } from "lucide-react";
 
-type Page = "home" | "profile" | "licenses" | "history" | "services" | "support";
+type Page = "home" | "profile" | "licenses" | "history" | "stats" | "agents" | "services" | "support";
 type ConnectionState = "loading" | "connected" | "preview" | "error";
 type Profile = {
   username: string | null;
@@ -48,6 +50,15 @@ type Ticket = {
   status: string;
   created_at: string;
 };
+type AccountStats = {
+  transaction_count: number;
+  confirmed_transactions: number;
+  confirmed_deposits: string;
+  active_licenses: number;
+  total_tickets: number;
+  open_tickets: number;
+};
+type Agent = { first_name: string | null; username: string | null };
 
 type MenuItem = { id: Page; icon: LucideIcon; label: string };
 
@@ -56,9 +67,13 @@ const menuGroups: { title: string; items: MenuItem[] }[] = [
   { title: "Compte", items: [
     { id: "profile", icon: UserRound, label: "Profil" },
     { id: "history", icon: Activity, label: "Historique" },
+    { id: "stats", icon: BarChart3, label: "Statistiques" },
   ] },
   { title: "Abonnement", items: [{ id: "licenses", icon: KeyRound, label: "Licences" }] },
-  { title: "Services", items: [{ id: "services", icon: Radio, label: "Nos services" }] },
+  { title: "Services", items: [
+    { id: "services", icon: Radio, label: "Nos services" },
+    { id: "agents", icon: Users, label: "Agents support" },
+  ] },
   { title: "Assistance", items: [{ id: "support", icon: Headphones, label: "Tickets support" }] },
 ];
 
@@ -67,6 +82,8 @@ const pageTitles: Record<Page, string> = {
   profile: "Mon profil",
   licenses: "Mes licences",
   history: "Historique",
+  stats: "Statistiques",
+  agents: "Agents support",
   services: "Nos services",
   support: "Support",
 };
@@ -75,6 +92,14 @@ const previewAccount: Account = {
   profile: { username: "aperçu", firstName: "Client", role: "client", language: "fr" },
   balances: { main: "0", sms: "0", phone: "0" },
   licenses: [],
+};
+const previewStats: AccountStats = {
+  transaction_count: 0,
+  confirmed_transactions: 0,
+  confirmed_deposits: "0",
+  active_licenses: 0,
+  total_tickets: 0,
+  open_tickets: 0,
 };
 const apiBase = (import.meta.env.VITE_API_URL || "").replace(/\/$/, "");
 
@@ -101,10 +126,20 @@ function titleCase(value: string) {
 function Brand() {
   return (
     <div className="brand">
-      <span className="brand-mark" aria-hidden="true"><i /><i /><i /></span>
+      <img className="brand-logo" src="/fst-call-logo.svg" alt="" />
       <span className="brand-name"><strong>FST-CALL</strong><small>COMMUNICATIONS</small></span>
     </div>
   );
+}
+
+function AnimatedEmoji({
+  children,
+  motion = "float",
+}: {
+  children: string;
+  motion?: "float" | "bounce" | "pulse";
+}) {
+  return <span className={`emoji-motion ${motion}`} role="img" aria-label={children}>{children}</span>;
 }
 
 function Sidebar({
@@ -167,11 +202,11 @@ function Sidebar({
   );
 }
 
-function BalanceCard({ label, value, icon: Icon }: { label: string; value: string; icon: LucideIcon }) {
+function BalanceCard({ label, value, icon: Icon, emoji }: { label: string; value: string; icon: LucideIcon; emoji: string }) {
   return (
     <article className="balance-card">
       <div className="balance-card-top">
-        <span className="balance-icon"><Icon size={19} /></span>
+        <span className="balance-icon"><AnimatedEmoji motion="pulse">{emoji}</AnimatedEmoji><Icon className="balance-lucide" size={16} /></span>
         <span className="balance-label">{label}</span>
         <ChevronDown className="balance-chevron" size={17} />
       </div>
@@ -184,16 +219,20 @@ function BalanceCard({ label, value, icon: Icon }: { label: string; value: strin
 function HomePage({
   account,
   transactions,
+  stats,
+  agents,
   connection,
   onNavigate,
 }: {
   account: Account;
   transactions: Transaction[];
+  stats: AccountStats;
+  agents: Agent[];
   connection: ConnectionState;
   onNavigate: (page: Page) => void;
 }) {
   const name = account.profile.firstName || account.profile.username || "Client";
-  const activeLicenses = account.licenses.filter((license) => license.status.toLowerCase() === "active").length;
+  const activeLicenses = stats.active_licenses;
   const latest = transactions[0];
 
   return (
@@ -201,8 +240,8 @@ function HomePage({
       <section className="welcome-row">
         <div>
           <p className="eyebrow">TON ESPACE</p>
-          <h1>Bonjour, {name} <span>👋</span></h1>
-          <p className="subheading">Votre compte, vos soldes et vos services au même endroit.</p>
+          <h1>Bonjour, {name} <AnimatedEmoji motion="bounce">👋</AnimatedEmoji></h1>
+          <p className="subheading">Bienvenue dans ton espace FST-CALL. Consulte tes soldes, tes services et l’activité de ton compte.</p>
         </div>
         <div className={`account-status${connection === "connected" ? "" : " preview-status"}`}>
           <span /> {connection === "connected" ? "Compte connecté" : connection === "error" ? "Connexion impossible" : "Mode aperçu"}
@@ -215,16 +254,16 @@ function HomePage({
           <button className="text-button" onClick={() => onNavigate("support")}><CreditCard size={17} /> Demander un rechargement</button>
         </div>
         <div className="balance-grid">
-          <BalanceCard label="Solde principal" value={account.balances.main} icon={CreditCard} />
-          <BalanceCard label="Solde messagerie" value={account.balances.sms} icon={MessageSquareText} />
-          <BalanceCard label="Solde téléphonie" value={account.balances.phone} icon={Phone} />
+          <BalanceCard label="Solde principal" value={account.balances.main} icon={CreditCard} emoji="💰" />
+          <BalanceCard label="Solde messagerie" value={account.balances.sms} icon={MessageSquareText} emoji="📨" />
+          <BalanceCard label="Solde téléphonie" value={account.balances.phone} icon={Phone} emoji="☎️" />
         </div>
       </section>
 
       <section className="activity-section">
         <div className="section-heading">
           <div><p className="eyebrow">VUE D’ENSEMBLE</p><h2>Activité du compte</h2></div>
-          <button className="text-button" onClick={() => onNavigate("history")}>Tout l’historique <ArrowUpRight size={16} /></button>
+          <button className="text-button" onClick={() => onNavigate("stats")}>Voir les statistiques <ArrowUpRight size={16} /></button>
         </div>
         <div className="activity-grid">
           <article className="activity-card">
@@ -242,8 +281,14 @@ function HomePage({
           <article className="activity-card">
             <span className="activity-icon purple"><FileText size={20} /></span>
             <span className="activity-label">Transactions</span>
-            <strong>{transactions.length}</strong>
+            <strong>{stats.transaction_count}</strong>
             <small>Sur les 50 dernières opérations</small>
+          </article>
+          <article className="activity-card">
+            <span className="activity-icon green"><Headphones size={20} /></span>
+            <span className="activity-label">Tickets ouverts</span>
+            <strong>{stats.open_tickets}</strong>
+            <small>{agents.length} profil{agents.length === 1 ? "" : "s"} support actif{agents.length === 1 ? "" : "s"}</small>
           </article>
         </div>
       </section>
@@ -262,6 +307,11 @@ function HomePage({
           <button className="quick-card" onClick={() => onNavigate("support")}>
             <span className="quick-icon"><Headphones size={21} /></span>
             <span><strong>Assistance client</strong><small>Créer ou suivre une demande</small></span>
+            <ArrowUpRight size={17} />
+          </button>
+          <button className="quick-card" onClick={() => onNavigate("agents")}>
+            <span className="quick-icon"><Users size={21} /></span>
+            <span><strong>Agents support</strong><small>Voir l’équipe d’assistance</small></span>
             <ArrowUpRight size={17} />
           </button>
         </div>
@@ -339,6 +389,82 @@ function HistoryPage({ transactions }: { transactions: Transaction[] }) {
             ))}
           </div>
         ) : <p className="empty-state">Aucune transaction à afficher pour le moment.</p>}
+      </section>
+    </div>
+  );
+}
+
+function StatisticsPage({
+  account,
+  stats,
+  onNavigate,
+}: {
+  account: Account;
+  stats: AccountStats;
+  onNavigate: (page: Page) => void;
+}) {
+  const cards = [
+    { label: "Transactions", value: String(stats.transaction_count), note: "Opérations enregistrées", icon: Activity },
+    { label: "Confirmées", value: String(stats.confirmed_transactions), note: "Transactions réussies", icon: Check },
+    { label: "Rechargements confirmés", value: formatMoney(stats.confirmed_deposits), note: "Total crédité sur le compte", icon: CreditCard },
+    { label: "Licences actives", value: String(stats.active_licenses), note: "Licences actuellement actives", icon: KeyRound },
+    { label: "Tickets support", value: String(stats.total_tickets), note: `${stats.open_tickets} demande${stats.open_tickets === 1 ? "" : "s"} ouverte${stats.open_tickets === 1 ? "" : "s"}`, icon: Headphones },
+    { label: "Solde principal", value: formatMoney(account.balances.main), note: "Disponible", icon: BarChart3 },
+  ];
+
+  return (
+    <div className="page-content">
+      <section className="content-card">
+        <div className="card-title-row">
+          <span className="card-title-icon"><BarChart3 size={20} /></span>
+          <div><h2>Statistiques du compte</h2><p>Un aperçu de tes soldes et de l’activité enregistrée.</p></div>
+        </div>
+        <div className="statistics-grid">
+          {cards.map(({ label, value, note, icon: Icon }, index) => (
+            <article className="statistics-card" key={label}>
+              <span className={`statistics-icon tone-${index % 4}`}><Icon size={19} /></span>
+              <span className="statistics-label">{label}</span>
+              <strong>{value}</strong>
+              <small>{note}</small>
+            </article>
+          ))}
+        </div>
+        <button className="primary-button profile-action" onClick={() => onNavigate("history")}>Consulter l’historique <ArrowUpRight size={17} /></button>
+      </section>
+    </div>
+  );
+}
+
+function AgentsPage({ agents, onNavigate }: { agents: Agent[]; onNavigate: (page: Page) => void }) {
+  return (
+    <div className="page-content">
+      <section className="content-card">
+        <div className="card-title-row">
+          <span className="card-title-icon"><Users size={20} /></span>
+          <div><h2>Équipe support</h2><p>Les agents de l’équipe qui peuvent t’aider avec ton compte.</p></div>
+        </div>
+        {agents.length ? (
+          <div className="agents-grid">
+            {agents.map((agent, index) => {
+              const label = agent.first_name || (agent.username ? `@${agent.username}` : `Agent ${index + 1}`);
+              return (
+                <article className="agent-card" key={`${agent.username || label}-${index}`}>
+                  <span className="agent-avatar">{label.slice(0, 1).toLocaleUpperCase("fr-FR")}</span>
+                  <span className="agent-copy"><strong>{label}</strong><small><span className="agent-status-dot" /> Équipe support FST-CALL</small></span>
+                  <Headphones className="agent-headset" size={20} />
+                </article>
+              );
+            })}
+          </div>
+        ) : (
+          <div className="empty-agents">
+            <span className="empty-agent-icon"><AnimatedEmoji motion="float">🎧</AnimatedEmoji></span>
+            <strong>L’équipe support est là pour t’aider</strong>
+            <p>Aucun profil d’agent n’est affiché pour le moment. Envoie-nous un ticket et l’équipe te répondra.</p>
+            <button className="primary-button" onClick={() => onNavigate("support")}>Contacter le support <ArrowUpRight size={17} /></button>
+          </div>
+        )}
+        {agents.length > 0 && <button className="primary-button profile-action" onClick={() => onNavigate("support")}>Contacter le support <ArrowUpRight size={17} /></button>}
       </section>
     </div>
   );
@@ -447,12 +573,14 @@ function SupportPage({
 export default function App() {
   const [page, setPage] = useState<Page>(() => {
     const requestedPage = new URLSearchParams(window.location.search).get("page");
-    const pages: Page[] = ["home", "profile", "licenses", "history", "services", "support"];
+    const pages: Page[] = ["home", "profile", "licenses", "history", "stats", "agents", "services", "support"];
     return pages.find((candidate) => candidate === requestedPage) || "home";
   });
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [connection, setConnection] = useState<ConnectionState>("loading");
   const [account, setAccount] = useState<Account>(previewAccount);
+  const [stats, setStats] = useState<AccountStats>(previewStats);
+  const [agents, setAgents] = useState<Agent[]>([]);
   const [transactions, setTransactions] = useState<Transaction[]>([]);
   const [tickets, setTickets] = useState<Ticket[]>([]);
   const [sessionToken, setSessionToken] = useState<string | null>(null);
@@ -480,29 +608,39 @@ export default function App() {
         if (!authResponse.ok || !authData.token) throw new Error(authData.error || "Échec de l’authentification Telegram.");
 
         const headers = { Authorization: `Bearer ${authData.token}` };
-        const [accountResponse, transactionsResponse, ticketsResponse] = await Promise.all([
+        const [accountResponse, transactionsResponse, ticketsResponse, statsResponse, agentsResponse] = await Promise.all([
           fetch(`${apiBase}/api/account/me`, { headers }),
           fetch(`${apiBase}/api/account/transactions`, { headers }),
           fetch(`${apiBase}/api/account/tickets`, { headers }),
+          fetch(`${apiBase}/api/account/stats`, { headers }),
+          fetch(`${apiBase}/api/account/agents`, { headers }),
         ]);
-        const [accountData, transactionData, ticketData] = await Promise.all([
+        const [accountData, transactionData, ticketData, statsData, agentsData] = await Promise.all([
           accountResponse.json(),
           transactionsResponse.json(),
           ticketsResponse.json(),
+          statsResponse.json(),
+          agentsResponse.json(),
         ]) as [
           Account & { error?: string },
           { transactions?: Transaction[]; error?: string },
           { tickets?: Ticket[]; error?: string },
+          { stats?: AccountStats; error?: string },
+          { agents?: Agent[]; error?: string },
         ];
         if (!accountResponse.ok) throw new Error(accountData.error || "Impossible de charger le compte.");
         if (!transactionsResponse.ok) throw new Error(transactionData.error || "Impossible de charger l’historique.");
         if (!ticketsResponse.ok) throw new Error(ticketData.error || "Impossible de charger les tickets.");
+        if (!statsResponse.ok) throw new Error(statsData.error || "Impossible de charger les statistiques.");
+        if (!agentsResponse.ok) throw new Error(agentsData.error || "Impossible de charger les agents support.");
 
         if (!active) return;
         setSessionToken(authData.token);
         setAccount(accountData);
         setTransactions(transactionData.transactions || []);
         setTickets(ticketData.tickets || []);
+        setStats(statsData.stats || previewStats);
+        setAgents(agentsData.agents || []);
         setConnection("connected");
       } catch (error) {
         if (!active) return;
@@ -534,13 +672,18 @@ export default function App() {
         </header>
 
         <main className="main-content">
+          <div className="holiday-lights" aria-hidden="true">
+            {Array.from({ length: 16 }, (_, index) => <span className={`holiday-bulb bulb-${index % 4}`} key={index} />)}
+          </div>
           {connection === "loading" && <div className="connection-banner">Connexion à votre compte Telegram…</div>}
           {connection === "error" && <div className="connection-banner error" role="alert">{loadError}</div>}
           {connection === "preview" && <div className="connection-banner">Aperçu de l’interface — ouvrez-la depuis le bot Telegram pour charger vos données.</div>}
-          {page === "home" && <HomePage account={account} transactions={transactions} connection={connection} onNavigate={navigate} />}
+          {page === "home" && <HomePage account={account} transactions={transactions} stats={stats} agents={agents} connection={connection} onNavigate={navigate} />}
           {page === "profile" && <ProfilePage account={account} onNavigate={navigate} />}
           {page === "licenses" && <LicensesPage licenses={account.licenses} onNavigate={navigate} />}
           {page === "history" && <HistoryPage transactions={transactions} />}
+          {page === "stats" && <StatisticsPage account={account} stats={stats} onNavigate={navigate} />}
+          {page === "agents" && <AgentsPage agents={agents} onNavigate={navigate} />}
           {page === "services" && <ServicesPage onNavigate={navigate} />}
           {page === "support" && <SupportPage tickets={tickets} token={sessionToken} preview={connection !== "connected"} onTicketCreated={(ticket) => setTickets((current) => [ticket, ...current])} />}
           <footer className="app-footer">FST-CALL <span>·</span> Espace client sécurisé</footer>

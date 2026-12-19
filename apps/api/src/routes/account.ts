@@ -88,6 +88,44 @@ router.get("/transactions", authenticate, async (req, res) => {
   }
 });
 
+router.get("/stats", authenticate, async (req, res) => {
+  try {
+    const user = res.locals.user;
+    const result = await db.query(
+      `SELECT
+        (SELECT COUNT(*)::int FROM transactions WHERE user_id = $1) AS transaction_count,
+        (SELECT COUNT(*)::int FROM transactions WHERE user_id = $1 AND status = 'confirmed') AS confirmed_transactions,
+        (SELECT COALESCE(SUM(amount), 0) FROM transactions WHERE user_id = $1 AND type = 'deposit' AND status = 'confirmed' AND currency = 'EUR') AS confirmed_deposits,
+        (SELECT COUNT(*)::int FROM licenses WHERE user_id = $1 AND status = 'active') AS active_licenses,
+        (SELECT COUNT(*)::int FROM support_tickets WHERE user_id = $1) AS total_tickets,
+        (SELECT COUNT(*)::int FROM support_tickets WHERE user_id = $1 AND status = 'open') AS open_tickets`,
+      [user.id]
+    );
+
+    return res.json({ stats: result.rows[0] });
+  } catch (error) {
+    console.error("Account statistics error:", error);
+    return res.status(500).json({ error: "Unable to load account statistics" });
+  }
+});
+
+router.get("/agents", authenticate, async (_req, res) => {
+  try {
+    const result = await db.query(
+      `SELECT first_name, username
+       FROM users
+       WHERE role = 'support' AND is_active = TRUE
+       ORDER BY first_name NULLS LAST, username NULLS LAST
+       LIMIT 50`
+    );
+
+    return res.json({ agents: result.rows });
+  } catch (error) {
+    console.error("Support agents error:", error);
+    return res.status(500).json({ error: "Unable to load support agents" });
+  }
+});
+
 router.get("/tickets", authenticate, async (req, res) => {
   try {
     const user = res.locals.user;
