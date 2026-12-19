@@ -1000,6 +1000,7 @@ type SipAccount = {
   created_at: string;
 };
 
+
 function SipPage({ token, preview }: { token: string | null; preview: boolean }) {
   const [provider, setProvider] = useState("");
   const [host, setHost] = useState("");
@@ -1015,6 +1016,18 @@ function SipPage({ token, preview }: { token: string | null; preview: boolean })
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
 
+  async function readResponse(response: Response): Promise<{ error?: string }> {
+    const raw = await response.text();
+
+    if (!raw) return {};
+
+    try {
+      return JSON.parse(raw) as { error?: string };
+    } catch {
+      return { error: raw.slice(0, 300) };
+    }
+  }
+
   async function loadAccounts() {
     if (!token || preview) {
       setAccounts([]);
@@ -1022,7 +1035,6 @@ function SipPage({ token, preview }: { token: string | null; preview: boolean })
     }
 
     setLoading(true);
-    setError("");
 
     try {
       const response = await fetch(`${apiBase}/api/account/sip`, {
@@ -1031,19 +1043,38 @@ function SipPage({ token, preview }: { token: string | null; preview: boolean })
         },
       });
 
-      const data = await response.json() as {
+      const raw = await response.text();
+
+      let data: {
         accounts?: SipAccount[];
         sipAccounts?: SipAccount[];
-        error?: string;
-      };
+      } | SipAccount[] = [];
 
-      if (!response.ok) {
-        throw new Error(data.error || "Impossible de charger les comptes SIP.");
+      try {
+        data = raw ? JSON.parse(raw) : [];
+      } catch {
+        throw new Error("Réponse invalide du serveur lors du chargement.");
       }
 
-      setAccounts(data.accounts || data.sipAccounts || []);
+      if (!response.ok) {
+        throw new Error(
+          !Array.isArray(data) && "error" in data && data.error
+            ? data.error
+            : `Erreur serveur (${response.status}).`
+        );
+      }
+
+      const list = Array.isArray(data)
+        ? data
+        : data.accounts || data.sipAccounts || [];
+
+      setAccounts(list);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Erreur de chargement des comptes SIP.");
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Impossible de charger les comptes SIP."
+      );
     } finally {
       setLoading(false);
     }
@@ -1055,18 +1086,55 @@ function SipPage({ token, preview }: { token: string | null; preview: boolean })
 
   async function submitSip(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+
     setError("");
     setSuccess("");
 
     if (!token || preview) {
-      setError("Ouvrez la Mini App depuis le bot Telegram pour enregistrer un compte SIP.");
+      setError("Ouvrez FST-CALL depuis le bot Telegram pour ajouter un compte.");
       return;
     }
 
+    const cleanProvider = provider.trim();
+    const cleanHost = host.trim();
+    const cleanUsername = username.trim();
     const parsedPort = Number(port);
 
+    if (cleanProvider.length < 2) {
+      setError("Veuillez renseigner le nom du fournisseur.");
+      return;
+    }
+
+    if (
+      cleanHost.length < 3 ||
+      cleanHost.length > 255 ||
+      !/^[a-zA-Z0-9.-]+$/.test(cleanHost) ||
+      cleanHost.startsWith(".") ||
+      cleanHost.endsWith(".") ||
+      cleanHost.startsWith("-") ||
+      cleanHost.endsWith("-")
+    ) {
+      setError("Adresse du serveur SIP invalide. Exemple : sip.exemple.com");
+      return;
+    }
+
     if (!Number.isInteger(parsedPort) || parsedPort < 1 || parsedPort > 65535) {
-      setError("Veuillez saisir un port valide entre 1 et 65535.");
+      setError("Le port doit être compris entre 1 et 65535.");
+      return;
+    }
+
+    if (!["UDP", "TCP", "TLS"].includes(protocol)) {
+      setError("Veuillez sélectionner un protocole valide.");
+      return;
+    }
+
+    if (!cleanUsername) {
+      setError("Veuillez renseigner votre identifiant SIP.");
+      return;
+    }
+
+    if (!password) {
+      setError("Veuillez renseigner votre mot de passe SIP.");
       return;
     }
 
@@ -1080,19 +1148,21 @@ function SipPage({ token, preview }: { token: string | null; preview: boolean })
           Authorization: `Bearer ${token}`,
         },
         body: JSON.stringify({
-          providerName: provider.trim(),
-          host: host.trim(),
+          providerName: cleanProvider,
+          host: cleanHost,
           port: parsedPort,
           protocol,
-          username: username.trim(),
+          username: cleanUsername,
           password,
         }),
       });
 
-      const data = await response.json() as { error?: string };
+      const data = await readResponse(response);
 
       if (!response.ok) {
-        throw new Error(data.error || "Impossible d'enregistrer le compte SIP.");
+        throw new Error(
+          data.error || `Échec de l'enregistrement (HTTP ${response.status}).`
+        );
       }
 
       setProvider("");
@@ -1102,10 +1172,17 @@ function SipPage({ token, preview }: { token: string | null; preview: boolean })
       setUsername("");
       setPassword("");
 
-      await loadAccounts();
-      setSuccess("Votre compte SIP a été enregistré avec succès.");
+      setSuccess("✅ Votre compte SIP a bien été enregistré !");
+
+      // Actualisation indépendante de la confirmation d'ajout.
+      void loadAccounts();
+
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Erreur lors de l'enregistrement.");
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Erreur réseau lors de l'enregistrement du compte SIP."
+      );
     } finally {
       setSubmitting(false);
     }
@@ -1132,16 +1209,26 @@ function SipPage({ token, preview }: { token: string | null; preview: boolean })
         },
       });
 
-      const data = await response.json() as { error?: string };
+      const data = await readResponse(response);
 
       if (!response.ok) {
-        throw new Error(data.error || "Impossible de supprimer ce compte SIP.");
+        throw new Error(
+          data.error || `Échec de la suppression (HTTP ${response.status}).`
+        );
       }
 
-      setAccounts((current) => current.filter((account) => account.id !== id));
-      setSuccess("Le compte SIP a été supprimé.");
+      setAccounts((current) =>
+        current.filter((account) => account.id !== id)
+      );
+
+      setSuccess("✅ Le compte SIP a été supprimé avec succès.");
+
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Erreur lors de la suppression.");
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Erreur lors de la suppression du compte SIP."
+      );
     } finally {
       setDeletingId(null);
     }
@@ -1151,7 +1238,9 @@ function SipPage({ token, preview }: { token: string | null; preview: boolean })
     <div className="page-content">
       <section className="content-card">
         <div className="card-title-row">
-          <span className="card-title-icon"><Network size={20} /></span>
+          <span className="card-title-icon">
+            <Network size={20} />
+          </span>
           <div>
             <h2>Mes comptes SIP</h2>
             <p>Configurez vos propres fournisseurs de téléphonie.</p>
@@ -1179,6 +1268,7 @@ function SipPage({ token, preview }: { token: string | null; preview: boolean })
             minLength={2}
             maxLength={100}
             required
+            disabled={submitting}
           />
 
           <label htmlFor="sip-host">Serveur SIP / Proxy</label>
@@ -1190,6 +1280,7 @@ function SipPage({ token, preview }: { token: string | null; preview: boolean })
             minLength={3}
             maxLength={255}
             required
+            disabled={submitting}
           />
 
           <label htmlFor="sip-port">Port</label>
@@ -1201,6 +1292,7 @@ function SipPage({ token, preview }: { token: string | null; preview: boolean })
             value={port}
             onChange={(event) => setPort(event.target.value)}
             required
+            disabled={submitting}
           />
 
           <label htmlFor="sip-protocol">Protocole</label>
@@ -1208,6 +1300,7 @@ function SipPage({ token, preview }: { token: string | null; preview: boolean })
             id="sip-protocol"
             value={protocol}
             onChange={(event) => setProtocol(event.target.value)}
+            disabled={submitting}
           >
             <option value="UDP">UDP</option>
             <option value="TCP">TCP</option>
@@ -1222,6 +1315,7 @@ function SipPage({ token, preview }: { token: string | null; preview: boolean })
             placeholder="Votre identifiant SIP"
             maxLength={255}
             required
+            disabled={submitting}
           />
 
           <label htmlFor="sip-password">Mot de passe SIP</label>
@@ -1234,14 +1328,19 @@ function SipPage({ token, preview }: { token: string | null; preview: boolean })
             placeholder="Votre mot de passe SIP"
             maxLength={1024}
             required
+            disabled={submitting}
           />
 
           {error && (
-            <p className="form-message error" role="alert">{error}</p>
+            <p className="form-message error" role="alert" aria-live="assertive">
+              ❌ {error}
+            </p>
           )}
 
           {success && (
-            <p className="form-message success" role="status">{success}</p>
+            <p className="form-message success" role="status" aria-live="polite">
+              {success}
+            </p>
           )}
 
           <button
@@ -1250,14 +1349,16 @@ function SipPage({ token, preview }: { token: string | null; preview: boolean })
             disabled={submitting || preview || !token}
           >
             <Plus size={17} />
-            {submitting ? "Enregistrement..." : "Ajouter le compte SIP"}
+            {submitting ? "Enregistrement en cours..." : "Ajouter le compte SIP"}
           </button>
         </form>
       </section>
 
       <section className="content-card">
         <div className="card-title-row">
-          <span className="card-title-icon"><Wifi size={20} /></span>
+          <span className="card-title-icon">
+            <Wifi size={20} />
+          </span>
           <div>
             <h2>Fournisseurs configurés</h2>
             <p>{accounts.length} compte(s) enregistré(s).</p>
@@ -1311,6 +1412,7 @@ function SipPage({ token, preview }: { token: string | null; preview: boolean })
     </div>
   );
 }
+
 
 function DidPage({ onNavigate }: { onNavigate: (page: Page) => void }) {
   const [country, setCountry] = useState("");
