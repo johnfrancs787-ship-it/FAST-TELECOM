@@ -1,9 +1,36 @@
 
 import { Router } from "express";
+import { createCipheriv, randomBytes } from "crypto";
 import { db } from "../config/db";
 import { authenticate } from "../middleware/auth";
 
 const router = Router();
+
+function encryptSipPassword(password: string) {
+  const secret = process.env.SIP_ENCRYPTION_KEY;
+
+  if (!secret || !/^[a-fA-F0-9]{64}$/.test(secret)) {
+    throw new Error("SIP encryption key is missing or invalid");
+  }
+
+  const key = Buffer.from(secret, "hex");
+  const iv = randomBytes(12);
+
+  const cipher = createCipheriv("aes-256-gcm", key, iv);
+
+  const encrypted = Buffer.concat([
+    cipher.update(password, "utf8"),
+    cipher.final()
+  ]);
+
+  return {
+    ciphertext: encrypted.toString("hex"),
+    iv: iv.toString("hex"),
+    authTag: cipher.getAuthTag().toString("hex")
+  };
+}
+
+// ACCOUNT
 
 router.get("/me", authenticate, async (req, res) => {
   try {
@@ -72,6 +99,7 @@ router.get("/me", authenticate, async (req, res) => {
 router.get("/transactions", authenticate, async (req, res) => {
   try {
     const user = res.locals.user;
+
     const result = await db.query(
       `SELECT amount, currency, type, status, created_at
        FROM transactions
@@ -84,13 +112,16 @@ router.get("/transactions", authenticate, async (req, res) => {
     return res.json({ transactions: result.rows });
   } catch (error) {
     console.error("Transaction history error:", error);
-    return res.status(500).json({ error: "Unable to load transaction history" });
+    return res.status(500).json({
+      error: "Unable to load transaction history"
+    });
   }
 });
 
 router.get("/stats", authenticate, async (req, res) => {
   try {
     const user = res.locals.user;
+
     const result = await db.query(
       `SELECT
         (SELECT COUNT(*)::int FROM transactions WHERE user_id = $1) AS transaction_count,
@@ -105,7 +136,9 @@ router.get("/stats", authenticate, async (req, res) => {
     return res.json({ stats: result.rows[0] });
   } catch (error) {
     console.error("Account statistics error:", error);
-    return res.status(500).json({ error: "Unable to load account statistics" });
+    return res.status(500).json({
+      error: "Unable to load account statistics"
+    });
   }
 });
 
@@ -122,13 +155,16 @@ router.get("/agents", authenticate, async (_req, res) => {
     return res.json({ agents: result.rows });
   } catch (error) {
     console.error("Support agents error:", error);
-    return res.status(500).json({ error: "Unable to load support agents" });
+    return res.status(500).json({
+      error: "Unable to load support agents"
+    });
   }
 });
 
 router.get("/tickets", authenticate, async (req, res) => {
   try {
     const user = res.locals.user;
+
     const result = await db.query(
       `SELECT id, subject, message, status, created_at
        FROM support_tickets
@@ -141,24 +177,38 @@ router.get("/tickets", authenticate, async (req, res) => {
     return res.json({ tickets: result.rows });
   } catch (error) {
     console.error("Support ticket history error:", error);
-    return res.status(500).json({ error: "Unable to load support tickets" });
+    return res.status(500).json({
+      error: "Unable to load support tickets"
+    });
   }
 });
 
 router.post("/tickets", authenticate, async (req, res) => {
-  const subject = typeof req.body?.subject === "string" ? req.body.subject.trim() : "";
-  const message = typeof req.body?.message === "string" ? req.body.message.trim() : "";
+  const subject =
+    typeof req.body?.subject === "string"
+      ? req.body.subject.trim()
+      : "";
+
+  const message =
+    typeof req.body?.message === "string"
+      ? req.body.message.trim()
+      : "";
 
   if (subject.length < 3 || subject.length > 150) {
-    return res.status(400).json({ error: "Subject must be between 3 and 150 characters" });
+    return res.status(400).json({
+      error: "Subject must be between 3 and 150 characters"
+    });
   }
 
   if (message.length < 10 || message.length > 5000) {
-    return res.status(400).json({ error: "Message must be between 10 and 5000 characters" });
+    return res.status(400).json({
+      error: "Message must be between 10 and 5000 characters"
+    });
   }
 
   try {
     const user = res.locals.user;
+
     const result = await db.query(
       `INSERT INTO support_tickets (user_id, subject, message)
        VALUES ($1, $2, $3)
@@ -166,10 +216,194 @@ router.post("/tickets", authenticate, async (req, res) => {
       [user.id, subject, message]
     );
 
-    return res.status(201).json({ ticket: result.rows[0] });
+    return res.status(201).json({
+      ticket: result.rows[0]
+    });
   } catch (error) {
     console.error("Support ticket creation error:", error);
-    return res.status(500).json({ error: "Unable to create support ticket" });
+    return res.status(500).json({
+      error: "Unable to create support ticket"
+    });
+  }
+});
+
+// SIP ACCOUNTS
+
+router.get("/sip", authenticate, async (req, res) => {
+  try {
+    const user = res.locals.user;
+
+    const result = await db.query(
+      `SELECT
+        id,
+        provider_name,
+        host,
+        port,
+        protocol,
+        username,
+        status,
+        created_at
+       FROM sip_accounts
+       WHERE user_id = $1
+       ORDER BY created_at DESC`,
+      [user.id]
+    );
+
+    return res.json({
+      accounts: result.rows
+    });
+  } catch (error) {
+    console.error("SIP account listing error:", error);
+    return res.status(500).json({
+      error: "Unable to load SIP accounts"
+    });
+  }
+});
+
+router.post("/sip", authenticate, async (req, res) => {
+  const providerName =
+    typeof req.body?.providerName === "string"
+      ? req.body.providerName.trim()
+      : "";
+
+  const host =
+    typeof req.body?.host === "string"
+      ? req.body.host.trim()
+      : "";
+
+  const username =
+    typeof req.body?.username === "string"
+      ? req.body.username.trim()
+      : "";
+
+  const password =
+    typeof req.body?.password === "string"
+      ? req.body.password
+      : "";
+
+  const protocol =
+    typeof req.body?.protocol === "string"
+      ? req.body.protocol.toUpperCase()
+      : "UDP";
+
+  const port = Number(req.body?.port ?? 5060);
+
+  if (
+    providerName.length < 2 ||
+    providerName.length > 100 ||
+    host.length < 3 ||
+    host.length > 255 ||
+    username.length < 1 ||
+    username.length > 255 ||
+    password.length < 1 ||
+    password.length > 1024
+  ) {
+    return res.status(400).json({
+      error: "Invalid SIP account information"
+    });
+  }
+
+  if (
+    !Number.isInteger(port) ||
+    port < 1 ||
+    port > 65535
+  ) {
+    return res.status(400).json({
+      error: "Invalid SIP port"
+    });
+  }
+
+  if (!["UDP", "TCP", "TLS"].includes(protocol)) {
+    return res.status(400).json({
+      error: "Invalid SIP protocol"
+    });
+  }
+
+  try {
+    const user = res.locals.user;
+    const encrypted = encryptSipPassword(password);
+
+    const result = await db.query(
+      `INSERT INTO sip_accounts (
+        user_id,
+        provider_name,
+        host,
+        port,
+        protocol,
+        username,
+        password_ciphertext,
+        password_iv,
+        password_auth_tag
+      )
+      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+      RETURNING
+        id,
+        provider_name,
+        host,
+        port,
+        protocol,
+        username,
+        status,
+        created_at`,
+      [
+        user.id,
+        providerName,
+        host,
+        port,
+        protocol,
+        username,
+        encrypted.ciphertext,
+        encrypted.iv,
+        encrypted.authTag
+      ]
+    );
+
+    return res.status(201).json({
+      message: "SIP account saved successfully",
+      account: result.rows[0]
+    });
+  } catch (error) {
+    console.error("SIP account creation error:", error);
+
+    return res.status(500).json({
+      error: "Unable to save SIP account"
+    });
+  }
+});
+
+router.delete("/sip/:id", authenticate, async (req, res) => {
+  try {
+    const user = res.locals.user;
+    const id = req.params.id;
+
+    if (!/^[0-9]+$/.test(id)) {
+      return res.status(400).json({
+        error: "Invalid SIP account ID"
+      });
+    }
+
+    const result = await db.query(
+      `DELETE FROM sip_accounts
+       WHERE id = $1 AND user_id = $2
+       RETURNING id`,
+      [id, user.id]
+    );
+
+    if (!result.rows.length) {
+      return res.status(404).json({
+        error: "SIP account not found"
+      });
+    }
+
+    return res.json({
+      message: "SIP account deleted successfully"
+    });
+  } catch (error) {
+    console.error("SIP account deletion error:", error);
+
+    return res.status(500).json({
+      error: "Unable to delete SIP account"
+    });
   }
 });
 
