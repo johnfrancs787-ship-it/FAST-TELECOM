@@ -591,6 +591,140 @@ function SupportPage({
   );
 }
 
+function CampaignsPage() {
+  return (
+    <div className="page-content">
+      <section className="content-card">
+        <div className="card-title-row">
+          <span className="card-title-icon"><PhoneCall size={20} /></span>
+          <div>
+            <h2>Campagnes de communication</h2>
+            <p>Suivez vos campagnes et vos appels en temps réel.</p>
+          </div>
+        </div>
+        <div className="module-grid">
+          <article className="module-card">
+            <AnimatedEmoji>📡</AnimatedEmoji>
+            <h3>Campagnes en cours</h3>
+            <strong>0</strong>
+            <p>Les campagnes actives apparaîtront ici lorsque votre fournisseur sera connecté.</p>
+          </article>
+          <article className="module-card">
+            <AnimatedEmoji>📞</AnimatedEmoji>
+            <h3>Appels en direct</h3>
+            <strong>0</strong>
+            <p>Suivi des appels, statuts et durées en temps réel.</p>
+          </article>
+          <article className="module-card">
+            <AnimatedEmoji>✅</AnimatedEmoji>
+            <h3>Appels terminés</h3>
+            <strong>0</strong>
+            <p>Consultez les résultats des campagnes terminées.</p>
+          </article>
+          <article className="module-card">
+            <AnimatedEmoji>💰</AnimatedEmoji>
+            <h3>Coût des appels</h3>
+            <strong>—</strong>
+            <p>Les coûts seront calculés à partir des données réelles du fournisseur.</p>
+          </article>
+        </div>
+        <div className="module-notice">
+          <ShieldCheck size={18} /> Les données d'appels seront disponibles après connexion d'un fournisseur SIP et de l'API de suivi.
+        </div>
+      </section>
+      <section className="content-card">
+        <div className="card-title-row">
+          <span className="card-title-icon"><Activity size={20} /></span>
+          <div>
+            <h2>Activité en direct</h2>
+            <p>Numéro, statut, durée, fournisseur et coût.</p>
+          </div>
+        </div>
+        <div className="module-empty">
+          <AnimatedEmoji motion="float">📭</AnimatedEmoji>
+          <strong>Aucun appel en cours</strong>
+          <p>Les appels actifs seront affichés ici dès que le système sera connecté.</p>
+        </div>
+      </section>
+    </div>
+  );
+}
+
+function P1Page() {
+  const [campaignName, setCampaignName] = useState("");
+  const [voiceMessage, setVoiceMessage] = useState("");
+  const [authorized, setAuthorized] = useState(false);
+
+  return (
+    <div className="page-content">
+      <section className="content-card">
+        <div className="card-title-row">
+          <span className="card-title-icon"><Radio size={20} /></span>
+          <div>
+            <h2>Campagnes P1</h2>
+            <p>Messages vocaux interactifs avec choix par touche.</p>
+          </div>
+        </div>
+        <div className="module-notice">
+          <ShieldCheck size={18} /> Utilisez uniquement des listes de destinataires ayant consenti à recevoir vos appels. Respectez les demandes de désinscription.
+        </div>
+        <form className="module-form" onSubmit={(event) => event.preventDefault()}>
+          <label htmlFor="p1-name">Nom de la campagne</label>
+          <input
+            id="p1-name"
+            value={campaignName}
+            onChange={(event) => setCampaignName(event.target.value)}
+            placeholder="Ex. Information clients"
+            maxLength={100}
+          />
+          <label htmlFor="p1-message">Texte du message vocal</label>
+          <textarea
+            id="p1-message"
+            value={voiceMessage}
+            onChange={(event) => setVoiceMessage(event.target.value)}
+            placeholder="Saisissez le message qui sera diffusé..."
+            rows={5}
+            maxLength={3000}
+          />
+          <div className="module-card">
+            <AnimatedEmoji motion="pulse">🎧</AnimatedEmoji>
+            <h3>Interaction P1</h3>
+            <p>Le destinataire peut appuyer sur 1 pour demander à être mis en relation avec un agent disponible.</p>
+          </div>
+          <label className="module-check">
+            <input
+              type="checkbox"
+              checked={authorized}
+              onChange={(event) => setAuthorized(event.target.checked)}
+            />
+            Je confirme que les destinataires ont consenti à recevoir ces appels.
+          </label>
+          <button className="primary-button" type="button" disabled={!campaignName.trim() || !voiceMessage.trim() || !authorized}>
+            <Plus size={17} /> Préparer la campagne
+          </button>
+          <p className="module-notice">
+            Mode préparation : l'enregistrement et le lancement réel seront activés après connexion de l'API et du fournisseur téléphonique.
+          </p>
+        </form>
+      </section>
+      <section className="content-card">
+        <div className="card-title-row">
+          <span className="card-title-icon"><FileText size={20} /></span>
+          <div>
+            <h2>Historique P1</h2>
+            <p>Campagnes enregistrées et résultats.</p>
+          </div>
+        </div>
+        <div className="module-empty">
+          <AnimatedEmoji>📋</AnimatedEmoji>
+          <strong>Aucune campagne enregistrée</strong>
+          <p>Vos campagnes seront listées ici après activation de leur sauvegarde.</p>
+        </div>
+      </section>
+    </div>
+  );
+}
+
 export default function App() {
   const [page, setPage] = useState<Page>(() => {
     const requestedPage = new URLSearchParams(window.location.search).get("page");
