@@ -11,13 +11,33 @@ import accountRoutes from "./routes/account";
 
 const app = express();
 
+const allowedOrigins = [process.env.CLIENT_URL, process.env.ADMIN_URL]
+  .map((value) => {
+    if (!value) return null;
+    try {
+      return new URL(value.trim()).origin;
+    } catch {
+      return null;
+    }
+  })
+  .filter((origin): origin is string => Boolean(origin));
+
 app.use(helmet());
 
+app.use((req, res, next) => {
+  if (req.path === "/api/auth/telegram") {
+    const origin = req.get("origin") || "(none)";
+    res.on("finish", () => {
+      console.info(
+        `[auth-diagnostic] ${req.method} ${req.path} origin=${origin} status=${res.statusCode} allow-origin=${res.getHeader("Access-Control-Allow-Origin") || "(none)"}`
+      );
+    });
+  }
+  next();
+});
+
 app.use(cors({
-  origin: [
-    process.env.CLIENT_URL,
-    process.env.ADMIN_URL
-  ].filter((origin): origin is string => Boolean(origin)),
+  origin: allowedOrigins,
   methods: ["GET", "POST", "PATCH", "DELETE"],
   allowedHeaders: ["Content-Type", "Authorization"]
 }));
