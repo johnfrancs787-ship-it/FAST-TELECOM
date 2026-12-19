@@ -1046,9 +1046,10 @@ function SipPage({ token, preview }: { token: string | null; preview: boolean })
       const raw = await response.text();
 
       let data: {
-        accounts?: SipAccount[];
-        sipAccounts?: SipAccount[];
-      } | SipAccount[] = [];
+  accounts?: SipAccount[];
+  sipAccounts?: SipAccount[];
+  error?: string;
+} | SipAccount[] = [];
 
       try {
         data = raw ? JSON.parse(raw) : [];
