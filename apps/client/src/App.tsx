@@ -22,10 +22,31 @@ import {
   UserRound,
   Users,
   X,
+  Globe2,
+  Network,
+  PhoneCall,
+  Plus,
+  ShieldCheck,
+  Trash2,
+  Wifi,
+  Clock,
   type LucideIcon,
 } from "lucide-react";
 
-type Page = "home" | "profile" | "licenses" | "history" | "stats" | "agents" | "services" | "support";
+type Page =
+  | "home"
+  | "profile"
+  | "licenses"
+  | "history"
+  | "stats"
+  | "agents"
+  | "services"
+  | "support"
+  | "campaigns"
+  | "p1"
+  | "sip"
+  | "did";
+
 type ConnectionState = "loading" | "connected" | "preview" | "error";
 type Profile = {
   username: string | null;
