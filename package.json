@@ -1,16 +1,19 @@
 
 {
-  "name": "FST-CALL",
+  "name": "fst-call",
   "version": "1.0.0",
   "private": true,
   "workspaces": [
     "apps/api",
     "apps/client",
-    "apps/admin"
+    "bot"
   ],
   "scripts": {
-    "dev:api": "npm run dev -w apps/api",
-    "build:api": "npm run build -w apps/api",
-    "start:api": "npm run start -w apps/api"
+    "dev:api": "npm run dev --workspace=apps/api",
+    "build:api": "npm run build --workspace=apps/api",
+    "start:api": "npm run start --workspace=apps/api",
+    "dev:bot": "npm run dev --workspace=bot",
+    "build:bot": "npm run build --workspace=bot",
+    "start:bot": "npm run start --workspace=bot"
   }
 }
