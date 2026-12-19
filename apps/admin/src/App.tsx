@@ -84,6 +84,7 @@ type ApiPayload<T> = T & { error?: string };
 type ClientList = { users: Client[]; total: number; page: number; limit: number };
 
 const apiBase = (import.meta.env.VITE_API_URL || "").replace(/\/$/, "");
+console.log("FST-CALL API URL:", apiBase);
 const walletLabels: Record<WalletType, string> = {
   main: "Principal",
   sms: "SMS",
