@@ -373,10 +373,11 @@ router.post("/sip", authenticate, async (req, res) => {
 
 router.delete("/sip/:id", authenticate, async (req, res) => {
   try {
-    const user = res.locals.user;
-    const id = req.params.id;
+  const user = res.locals.user;
+const idParam = req.params.id;
+const id = Array.isArray(idParam) ? idParam[0] : idParam;
 
-    if (!/^[0-9]+$/.test(id)) {
+if (!id || !/^[0-9]+$/.test(id)) {
       return res.status(400).json({
         error: "Invalid SIP account ID"
       });
