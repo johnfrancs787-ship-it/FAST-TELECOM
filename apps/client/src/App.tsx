@@ -989,8 +989,18 @@ function P1Page() {
     </div>
   );
 }
+type SipAccount = {
+  id: number;
+  provider_name: string;
+  host: string;
+  port: number;
+  protocol: string;
+  username: string;
+  status: string;
+  created_at: string;
+};
 
-function SipPage() {
+function SipPage({ token, preview }: { token: string | null; preview: boolean }) {
   const [provider, setProvider] = useState("");
   const [host, setHost] = useState("");
   const [port, setPort] = useState("5060");
@@ -998,26 +1008,177 @@ function SipPage() {
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
 
+  const [accounts, setAccounts] = useState<SipAccount[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [deletingId, setDeletingId] = useState<number | null>(null);
+  const [error, setError] = useState("");
+  const [success, setSuccess] = useState("");
+
+  async function loadAccounts() {
+    if (!token || preview) {
+      setAccounts([]);
+      return;
+    }
+
+    setLoading(true);
+    setError("");
+
+    try {
+      const response = await fetch(`${apiBase}/api/account/sip`, {
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      });
+
+      const data = await response.json() as {
+        accounts?: SipAccount[];
+        sipAccounts?: SipAccount[];
+        error?: string;
+      };
+
+      if (!response.ok) {
+        throw new Error(data.error || "Impossible de charger les comptes SIP.");
+      }
+
+      setAccounts(data.accounts || data.sipAccounts || []);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Erreur de chargement des comptes SIP.");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    void loadAccounts();
+  }, [token, preview]);
+
+  async function submitSip(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setError("");
+    setSuccess("");
+
+    if (!token || preview) {
+      setError("Ouvrez la Mini App depuis le bot Telegram pour enregistrer un compte SIP.");
+      return;
+    }
+
+    const parsedPort = Number(port);
+
+    if (!Number.isInteger(parsedPort) || parsedPort < 1 || parsedPort > 65535) {
+      setError("Veuillez saisir un port valide entre 1 et 65535.");
+      return;
+    }
+
+    setSubmitting(true);
+
+    try {
+      const response = await fetch(`${apiBase}/api/account/sip`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          providerName: provider.trim(),
+          host: host.trim(),
+          port: parsedPort,
+          protocol,
+          username: username.trim(),
+          password,
+        }),
+      });
+
+      const data = await response.json() as { error?: string };
+
+      if (!response.ok) {
+        throw new Error(data.error || "Impossible d'enregistrer le compte SIP.");
+      }
+
+      setProvider("");
+      setHost("");
+      setPort("5060");
+      setProtocol("UDP");
+      setUsername("");
+      setPassword("");
+
+      await loadAccounts();
+      setSuccess("Votre compte SIP a été enregistré avec succès.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Erreur lors de l'enregistrement.");
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  async function deleteSip(id: number) {
+    if (!token || preview) return;
+
+    const confirmed = window.confirm(
+      "Voulez-vous vraiment supprimer ce compte SIP ?"
+    );
+
+    if (!confirmed) return;
+
+    setError("");
+    setSuccess("");
+    setDeletingId(id);
+
+    try {
+      const response = await fetch(`${apiBase}/api/account/sip/${id}`, {
+        method: "DELETE",
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      });
+
+      const data = await response.json() as { error?: string };
+
+      if (!response.ok) {
+        throw new Error(data.error || "Impossible de supprimer ce compte SIP.");
+      }
+
+      setAccounts((current) => current.filter((account) => account.id !== id));
+      setSuccess("Le compte SIP a été supprimé.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Erreur lors de la suppression.");
+    } finally {
+      setDeletingId(null);
+    }
+  }
+
   return (
     <div className="page-content">
       <section className="content-card">
         <div className="card-title-row">
           <span className="card-title-icon"><Network size={20} /></span>
-          <div><h2>Mes comptes SIP</h2><p>Configurez vos propres fournisseurs de téléphonie.</p></div>
+          <div>
+            <h2>Mes comptes SIP</h2>
+            <p>Configurez vos propres fournisseurs de téléphonie.</p>
+          </div>
         </div>
 
         <div className="module-notice">
           <ShieldCheck size={18} />
-          Vos identifiants SIP devront être stockés de manière sécurisée côté serveur. Ne partagez jamais votre mot de passe SIP.
+          Vos mots de passe SIP sont chiffrés côté serveur. Ne les partagez jamais.
         </div>
 
-        <form className="module-form" onSubmit={(event) => event.preventDefault()}>
+        {preview && (
+          <p className="inline-notice">
+            Ouvrez FST-CALL depuis le bot Telegram pour gérer vos comptes SIP.
+          </p>
+        )}
+
+        <form className="module-form" onSubmit={submitSip}>
           <label htmlFor="sip-provider">Nom du fournisseur</label>
           <input
             id="sip-provider"
             value={provider}
             onChange={(event) => setProvider(event.target.value)}
             placeholder="Ex. Mon fournisseur SIP"
+            minLength={2}
+            maxLength={100}
+            required
           />
 
           <label htmlFor="sip-host">Serveur SIP / Proxy</label>
@@ -1026,6 +1187,9 @@ function SipPage() {
             value={host}
             onChange={(event) => setHost(event.target.value)}
             placeholder="Ex. sip.exemple.com"
+            minLength={3}
+            maxLength={255}
+            required
           />
 
           <label htmlFor="sip-port">Port</label>
@@ -1036,6 +1200,7 @@ function SipPage() {
             max="65535"
             value={port}
             onChange={(event) => setPort(event.target.value)}
+            required
           />
 
           <label htmlFor="sip-protocol">Protocole</label>
@@ -1055,6 +1220,8 @@ function SipPage() {
             value={username}
             onChange={(event) => setUsername(event.target.value)}
             placeholder="Votre identifiant SIP"
+            maxLength={255}
+            required
           />
 
           <label htmlFor="sip-password">Mot de passe SIP</label>
@@ -1065,33 +1232,81 @@ function SipPage() {
             value={password}
             onChange={(event) => setPassword(event.target.value)}
             placeholder="Votre mot de passe SIP"
+            maxLength={1024}
+            required
           />
+
+          {error && (
+            <p className="form-message error" role="alert">{error}</p>
+          )}
+
+          {success && (
+            <p className="form-message success" role="status">{success}</p>
+          )}
 
           <button
             className="primary-button"
-            type="button"
-            disabled={!provider.trim() || !host.trim() || !username.trim() || !password.trim()}
+            type="submit"
+            disabled={submitting || preview || !token}
           >
-            <Plus size={17} /> Ajouter le compte SIP
+            <Plus size={17} />
+            {submitting ? "Enregistrement..." : "Ajouter le compte SIP"}
           </button>
-
-          <p className="module-notice">
-            Interface de préparation : le test de connexion, l'enregistrement et la modification seront activés après connexion de l'API SIP.
-          </p>
         </form>
       </section>
 
       <section className="content-card">
         <div className="card-title-row">
           <span className="card-title-icon"><Wifi size={20} /></span>
-          <div><h2>Fournisseurs configurés</h2><p>État des connexions SIP de votre compte.</p></div>
+          <div>
+            <h2>Fournisseurs configurés</h2>
+            <p>{accounts.length} compte(s) enregistré(s).</p>
+          </div>
         </div>
 
-        <div className="module-empty">
-          <AnimatedEmoji>🔌</AnimatedEmoji>
-          <strong>Aucun compte SIP enregistré</strong>
-          <p>Vos fournisseurs apparaîtront ici après activation de la sauvegarde sécurisée.</p>
-        </div>
+        {loading ? (
+          <p className="empty-state">Chargement des comptes SIP...</p>
+        ) : accounts.length > 0 ? (
+          <div className="transaction-list">
+            {accounts.map((account) => (
+              <article className="transaction-row" key={account.id}>
+                <span className="transaction-icon">
+                  <Network size={19} />
+                </span>
+
+                <span className="transaction-copy">
+                  <strong>{account.provider_name}</strong>
+                  <small>
+                    {account.username} · {account.host}:{account.port} · {account.protocol}
+                  </small>
+                  <small>
+                    Statut : {account.status === "configured" ? "Configuré" : titleCase(account.status)}
+                  </small>
+                  <small>
+                    Ajouté le {formatDate(account.created_at)}
+                  </small>
+                </span>
+
+                <button
+                  className="icon-button"
+                  type="button"
+                  aria-label={`Supprimer ${account.provider_name}`}
+                  title="Supprimer ce compte"
+                  disabled={deletingId === account.id}
+                  onClick={() => void deleteSip(account.id)}
+                >
+                  {deletingId === account.id ? "..." : <X size={18} />}
+                </button>
+              </article>
+            ))}
+          </div>
+        ) : (
+          <div className="module-empty">
+            <AnimatedEmoji>🔌</AnimatedEmoji>
+            <strong>Aucun compte SIP enregistré</strong>
+            <p>Ajoutez votre premier fournisseur SIP à l'aide du formulaire ci-dessus.</p>
+          </div>
+        )}
       </section>
     </div>
   );
@@ -1436,7 +1651,12 @@ export default function App() {
 
           {page === "campaigns" && <CampaignsPage />}
           {page === "p1" && <P1Page />}
-          {page === "sip" && <SipPage />}
+          {page === "sip" && (
+  <SipPage
+    token={sessionToken}
+    preview={connection !== "connected"}
+  />
+)}
           {page === "did" && <DidPage onNavigate={navigate} />}
 
           <footer className="app-footer">
