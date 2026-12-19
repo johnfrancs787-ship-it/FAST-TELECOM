@@ -11,6 +11,14 @@ FST-CALL combines a Telegram bot with a Telegram Mini App for client accounts, b
 
 Outside Telegram, the client displays a read-only preview. Creating support tickets and loading live account data require opening it from the bot.
 
+## Administrator portal
+
+The separate admin Mini App is served from `apps/admin`. On Render, create a Static Site from this repository with build command `npm install && npm run build:admin` and publish directory `apps/admin/dist`. Set `VITE_API_URL` to the public API origin in that service's build environment.
+
+Set `ADMIN_URL` to the admin site's HTTPS URL in the API and bot environments, and set `TELEGRAM_ADMIN_IDS` to the comma-separated Telegram user IDs allowed to administer the service. The bot's `/admin` command checks this allowlist before showing the portal button; the API independently authenticates Telegram Mini App data and enforces the admin role. Open the portal from Telegram, not a regular browser.
+
+The portal provides client search and pagination, per-client balances, transaction and support history, auditable wallet adjustments, license management, and ticket status management.
+
 ## Available client actions
 
 - View account details, balances and licences.

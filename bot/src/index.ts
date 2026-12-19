@@ -3,6 +3,13 @@ import { Telegraf, Markup } from "telegraf";
 
 const token = process.env.TELEGRAM_BOT_TOKEN;
 const webAppUrl = process.env.CLIENT_URL;
+const adminUrl = process.env.ADMIN_URL;
+const adminIds = new Set(
+  (process.env.TELEGRAM_ADMIN_IDS || "")
+    .split(",")
+    .map((id) => id.trim())
+    .filter(Boolean)
+);
 
 if (!token) {
   throw new Error("TELEGRAM_BOT_TOKEN manquant dans les variables d’environnement.");
@@ -90,6 +97,23 @@ bot.command("id", async (ctx) => {
   );
 });
 
+bot.command("admin", async (ctx) => {
+  if (!adminIds.has(String(ctx.from.id))) {
+    await ctx.reply("⛔ Cette commande est réservée aux administrateurs.");
+    return;
+  }
+
+  if (!adminUrl || !adminUrl.startsWith("https://")) {
+    await ctx.reply("⚠️ Le portail administrateur n’est pas encore configuré.");
+    return;
+  }
+
+  await ctx.reply(
+    "🔐 Portail d’administration FST-CALL\n\nConnecte-toi avec ton compte Telegram administrateur.",
+    Markup.inlineKeyboard([[Markup.button.webApp("🛡️ Ouvrir le portail admin", adminUrl)]])
+  );
+});
+
 bot.command("help", async (ctx) => {
   await ctx.reply(
     "✨ **Centre d’aide FST-CALL**\n\n" +
@@ -97,6 +121,7 @@ bot.command("help", async (ctx) => {
     "/menu — Afficher le menu principal\n" +
     "/stats — Statistiques du compte\n" +
     "/agents — Agents support\n" +
+    "/admin — Portail administrateur\n" +
     "/id — Afficher votre identifiant Telegram\n" +
     "/help — Afficher cette aide",
     { parse_mode: "Markdown", ...mainMenu() }
@@ -241,7 +266,8 @@ async function startBot() {
     { command: "id", description: "Mon identifiant Telegram" },
     { command: "help", description: "Centre d’aide" },
     { command: "agents", description: "Agents support" },
-    { command: "stats", description: "Statistiques du compte" }
+    { command: "stats", description: "Statistiques du compte" },
+    { command: "admin", description: "Portail administrateur" }
   ]);
 
   await bot.launch();

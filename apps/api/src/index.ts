@@ -23,7 +23,6 @@ app.use(cors({
 }));
 
 app.use(express.json({ limit: "100kb" }));
-app.use("/api/admin", adminRoutes);
 
 app.use(rateLimit({
   windowMs: 60 * 1000,
@@ -31,6 +30,8 @@ app.use(rateLimit({
   standardHeaders: true,
   legacyHeaders: false
 }));
+
+app.use("/api/admin", adminRoutes);
 
 app.get("/health", async (req, res) => {
   try {

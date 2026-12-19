@@ -39,6 +39,7 @@ router.post("/telegram", async (req, res) => {
          role = CASE
            WHEN users.role = 'superadmin' THEN 'superadmin'
            WHEN EXCLUDED.role = 'admin' THEN 'admin'
+           WHEN users.role = 'admin' THEN 'client'
            ELSE users.role
          END
        RETURNING id, telegram_id, username, first_name, role`,
