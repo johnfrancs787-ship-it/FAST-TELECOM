@@ -6,12 +6,15 @@
   "workspaces": [
     "apps/api",
     "apps/client",
+    "apps/admin",
     "bot"
   ],
   "scripts": {
     "dev:api": "npm run dev --workspace=apps/api",
     "build:api": "npm run build --workspace=apps/api",
     "start:api": "npm run start --workspace=apps/api",
+    "build:client": "npm run build --workspace=apps/client",
+    "build:admin": "npm run build --workspace=apps/admin",
     "dev:bot": "npm run dev --workspace=bot",
     "build:bot": "npm run build --workspace=bot",
     "start:bot": "npm run start --workspace=bot"
