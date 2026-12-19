@@ -6,133 +6,176 @@ type Page = "home" | "profile" | "services" | "licenses" | "support";
 export default function App() {
   const [page, setPage] = useState<Page>("home");
 
-  const titles: Record<Page, string> = {
-    home: "Bienvenue sur FST-CALL",
-    profile: "Mon profil",
-    services: "Mes services",
-    licenses: "Mes licences",
-    support: "Centre de support"
+  const user = {
+    name: "fastch",
+    role: "Client",
+    mainBalance: "0.00",
+    smsBalance: "0.00",
+    phoneBalance: "Licence requise",
+    telegramId: "7767329349",
   };
 
+  const menu = [
+    { id: "home", icon: "🏠", label: "Accueil" },
+    { id: "services", icon: "⚡", label: "Services" },
+    { id: "licenses", icon: "🎫", label: "Licences" },
+    { id: "profile", icon: "👤", label: "Profil" },
+    { id: "support", icon: "💬", label: "Support" },
+  ] as const;
+
   return (
-    <div className="app">
-      <header className="header">
-        <div className="logo animated">⚡</div>
-        <div>
-          <h1>FST-CALL</h1>
-          <p>📡 Trinity Communications</p>
+    <div className="app-container">
+      <header className="top-header">
+        <div className="brand">
+          <span className="brand-icon">⚡</span>
+          <div>
+            <h1>FST-CALL</h1>
+            <small>TELECOM PLATFORM</small>
+          </div>
         </div>
-        <span className="online"><span /> En ligne</span>
+        <span className="online-status">
+          <span className="status-dot" /> ONLINE
+        </span>
       </header>
 
-      <main>
-        <div className="welcome">
-          <span className="eyebrow">✨ YOUR COMMUNICATION SPACE</span>
-          <h2>{titles[page]}</h2>
-          <p>🚀 La qualité au cœur de vos communications.</p>
-        </div>
-
+      <main className="main-content">
         {page === "home" && (
           <>
-            <section className="balance-card">
-              <div className="balance-top">
-                <span>💎 SOLDE PRINCIPAL</span>
-                <span className="pulse">● ACTIF</span>
-              </div>
-              <div className="balance">0.00 €</div>
-              <p>Votre espace financier FST-CALL</p>
-              <button onClick={() => setPage("profile")}>
-                👤 Mon compte →
-              </button>
+            <section className="hero">
+              <p>Bienvenue sur FST-CALL 👋</p>
+              <h2>Bonjour, {user.name} !</h2>
+              <span>Votre espace télécom personnel</span>
             </section>
 
-            <div className="stats">
+            <section className="main-balance">
+              <span>💰 SOLDE PRINCIPAL</span>
+              <h2>{user.mainBalance} €</h2>
+              <small>Votre portefeuille FST-CALL</small>
+              <div className="balance-actions">
+                <button onClick={() => setPage("services")}>
+                  ⚡ Services
+                </button>
+                <button onClick={() => setPage("profile")}>
+                  👤 Mon profil
+                </button>
+              </div>
+            </section>
+
+            <section className="stats-grid">
               <div className="stat-card">
                 <span>📨</span>
-                <strong>0.00 €</strong>
                 <small>Solde SMS</small>
+                <strong>{user.smsBalance} €</strong>
               </div>
               <div className="stat-card">
                 <span>☎️</span>
-                <strong>0.00 €</strong>
-                <small>Solde téléphone</small>
+                <small>Téléphone</small>
+                <strong>Non activé</strong>
               </div>
-            </div>
+              <div className="stat-card">
+                <span>📊</span>
+                <small>SMS envoyés</small>
+                <strong>0</strong>
+              </div>
+              <div className="stat-card">
+                <span>🎫</span>
+                <small>Licences</small>
+                <strong>0 active</strong>
+              </div>
+            </section>
 
-            <h3>✨ Accès rapide</h3>
-            <div className="menu-grid">
-              <button onClick={() => setPage("services")}>
-                <span>📡</span>Services
-              </button>
-              <button onClick={() => setPage("licenses")}>
-                <span>💎</span>Licences
-              </button>
-              <button onClick={() => setPage("profile")}>
-                <span>👤</span>Profil
-              </button>
-              <button onClick={() => setPage("support")}>
-                <span>🎫</span>Support
-              </button>
-            </div>
+            <section className="menu-section">
+              <h3>🚀 Accès rapide</h3>
+              <div className="menu-grid">
+                {menu.filter((item) => item.id !== "home").map((item) => (
+                  <button
+                    className="menu-button"
+                    key={item.id}
+                    onClick={() => setPage(item.id)}
+                  >
+                    <span>{item.icon}</span>
+                    <strong>{item.label}</strong>
+                    <small>Accéder →</small>
+                  </button>
+                ))}
+              </div>
+            </section>
           </>
         )}
 
         {page === "profile" && (
-          <section className="panel">
-            <h3>👤 Informations du compte</h3>
-            <p>Compte : <strong>Client FST-CALL</strong></p>
-            <p>💰 Solde principal : 0.00 €</p>
-            <p>📨 Solde SMS : 0.00 €</p>
-            <p>☎️ Solde téléphone : 0.00 €</p>
-            <p>🛡️ Statut : Compte actif</p>
+          <section className="content-panel">
+            <h2>👤 Mon profil</h2>
+            <p>Informations de votre compte</p>
+            <div className="info-row"><span>Compte</span><strong>{user.name}</strong></div>
+            <div className="info-row"><span>Rôle</span><strong>{user.role}</strong></div>
+            <div className="info-row"><span>ID Telegram</span><strong>{user.telegramId}</strong></div>
+            <div className="info-row"><span>Solde principal</span><strong>{user.mainBalance} €</strong></div>
+            <div className="info-row"><span>Solde SMS</span><strong>{user.smsBalance} €</strong></div>
+            <div className="info-row"><span>Téléphone</span><strong>{user.phoneBalance}</strong></div>
           </section>
         )}
 
         {page === "services" && (
-          <section className="panel">
-            <h3>📡 Nos services</h3>
-            <div className="service-item">📨 SMS professionnels</div>
-            <div className="service-item">☎️ Téléphonie autorisée</div>
-            <div className="service-item">🌍 Solutions internationales</div>
+          <section className="content-panel">
+            <h2>⚡ Nos services</h2>
+            <p>Découvrez les services disponibles sur FST-CALL.</p>
+            <div className="service-item">
+              <span>📨</span>
+              <div><strong>SMS professionnel</strong><small>Messagerie pour destinataires autorisés et consentants.</small></div>
+            </div>
+            <div className="service-item">
+              <span>☎️</span>
+              <div><strong>Téléphonie</strong><small>Appels via lignes et identités vérifiées.</small></div>
+            </div>
+            <div className="service-item">
+              <span>🎫</span>
+              <div><strong>Licences</strong><small>Gestion de vos licences et abonnements.</small></div>
+            </div>
           </section>
         )}
 
         {page === "licenses" && (
-          <section className="panel">
-            <h3>💎 Mes licences</h3>
+          <section className="content-panel">
+            <h2>🎫 Mes licences</h2>
+            <p>État actuel de vos licences</p>
             <div className="service-item">
-              📨 Licence Sender SMS
-              <span className="status">Non activée</span>
+              <span>📨</span>
+              <div><strong>Sender SMS</strong><small>Non activée</small></div>
+              <span>🔒</span>
             </div>
             <div className="service-item">
-              ☎️ Licence téléphonie
-              <span className="status">Non activée</span>
+              <span>☎️</span>
+              <div><strong>Téléphonie</strong><small>Non activée</small></div>
+              <span>🔒</span>
             </div>
           </section>
         )}
 
         {page === "support" && (
-          <section className="panel">
-            <h3>🎫 Centre de support</h3>
-            <p>Notre équipe est là pour vous aider ! ✨</p>
-            <p>📩 Les demandes de support seront disponibles prochainement.</p>
+          <section className="content-panel">
+            <h2>💬 Support</h2>
+            <p>Besoin d'aide ? Notre équipe est là pour vous accompagner.</p>
+            <div className="service-item">
+              <span>🎧</span>
+              <div><strong>Assistance client</strong><small>Contactez notre équipe depuis Telegram.</small></div>
+            </div>
+            <p className="support-note">Un système de tickets sera ajouté prochainement.</p>
           </section>
         )}
       </main>
 
       <nav className="bottom-nav">
-        <button className={page === "home" ? "selected" : ""} onClick={() => setPage("home")}>
-          <span>🏠</span>Accueil
-        </button>
-        <button className={page === "services" ? "selected" : ""} onClick={() => setPage("services")}>
-          <span>📡</span>Services
-        </button>
-        <button className={page === "licenses" ? "selected" : ""} onClick={() => setPage("licenses")}>
-          <span>💎</span>Licences
-        </button>
-        <button className={page === "profile" ? "selected" : ""} onClick={() => setPage("profile")}>
-          <span>👤</span>Profil
-        </button>
+        {menu.map((item) => (
+          <button
+            key={item.id}
+            className={page === item.id ? "nav-item active" : "nav-item"}
+            onClick={() => setPage(item.id)}
+          >
+            <span>{item.icon}</span>
+            <small>{item.label}</small>
+          </button>
+        ))}
       </nav>
     </div>
   );
