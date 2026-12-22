@@ -1,10 +1,6 @@
 
 import { Router } from "express";
-import {
-  createCipheriv,
-  createDecipheriv,
-  randomBytes
-} from "crypto";
+import { createCipheriv, randomBytes } from "crypto";
 import { db } from "../config/db";
 import { authenticate } from "../middleware/auth";
 
@@ -28,34 +24,13 @@ function escapeHtml(value: unknown): string {
   });
 }
 
-function decryptSipPassword(encrypted: {
+function encryptSipPassword(password: string): {
   ciphertext: string;
   iv: string;
   authTag: string;
-}): string {
+} {
   const secret = process.env.SIP_ENCRYPTION_KEY;
 
-  if (!secret || !/^[a-fA-F0-9]{64}$/.test(secret)) {
-    throw new Error("SIP encryption key is missing or invalid");
-  }
-
-  const decipher = createDecipheriv(
-    "aes-256-gcm",
-    Buffer.from(secret, "hex"),
-    Buffer.from(encrypted.iv, "hex")
-  );
-
-  decipher.setAuthTag(
-    Buffer.from(encrypted.authTag, "hex")
-  );
-
-  const decrypted = Buffer.concat([
-    decipher.update(Buffer.from(encrypted.ciphertext, "hex")),
-    decipher.final()
-  ]);
-
-  return decrypted.toString("utf8");
-}
   if (!secret || !/^[a-fA-F0-9]{64}$/.test(secret)) {
     throw new Error("SIP encryption key is missing or invalid");
   }
@@ -199,9 +174,7 @@ async function notifySipSaved(
         sendTelegramMessage(telegramId, clientMessage)
       );
     } else {
-      console.warn(
-        "SIP notification: client has no Telegram ID"
-      );
+      console.warn("SIP notification: client has no Telegram ID");
     }
 
     for (const adminId of adminIds) {
@@ -257,7 +230,7 @@ router.get("/me", authenticate, async (req, res) => {
 
     const first = result.rows[0];
 
-    const balances = {
+    const balances: Record<string, string> = {
       main: "0",
       sms: "0",
       phone: "0"
@@ -265,8 +238,7 @@ router.get("/me", authenticate, async (req, res) => {
 
     for (const row of result.rows) {
       if (row.wallet_type) {
-        balances[row.wallet_type as keyof typeof balances] =
-          row.balance;
+        balances[row.wallet_type] = row.balance;
       }
     }
 
@@ -595,8 +567,7 @@ router.post("/sip", authenticate, async (req, res) => {
 
     const account = result.rows[0];
 
-    // Notifications are sent independently.
-    // A Telegram failure must not undo a successful database insert.
+    // Telegram notifications do not undo a successful database insert.
     void notifySipSaved(user.id, account);
 
     return res.status(201).json({
@@ -607,7 +578,6 @@ router.post("/sip", authenticate, async (req, res) => {
     });
   } catch (error) {
     console.error("SIP account creation error:", error);
-
     return res.status(500).json({
       error: "Unable to save SIP account"
     });
@@ -645,7 +615,6 @@ router.delete("/sip/:id", authenticate, async (req, res) => {
     });
   } catch (error) {
     console.error("SIP account deletion error:", error);
-
     return res.status(500).json({
       error: "Unable to delete SIP account"
     });
