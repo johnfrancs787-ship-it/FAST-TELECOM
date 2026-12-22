@@ -1,3 +1,4 @@
+
 import { Request, Response, NextFunction } from "express";
 import jwt from "jsonwebtoken";
 
@@ -29,9 +30,7 @@ export function authenticate(
     const match = authorization.match(/^Bearer\s+(\S+)$/i);
 
     if (!match) {
-      return res.status(401).json({
-        error: "Invalid authorization header"
-      });
+      return res.status(401).json({ error: "Invalid authorization header" });
     }
 
     const decoded = jwt.verify(match[1], secret, {
@@ -51,9 +50,7 @@ export function authenticate(
       typeof payload.telegramId !== "string" ||
       typeof payload.role !== "string"
     ) {
-      return res.status(401).json({
-        error: "Invalid session payload"
-      });
+      return res.status(401).json({ error: "Invalid session payload" });
     }
 
     res.locals.user = {
@@ -77,7 +74,16 @@ export function requireAdmin(
 ) {
   const user = res.locals.user as SessionUser | undefined;
 
-  if (!user || !["admin", "superadmin"].includes(user.role)) {
+  const adminIds = (process.env.TELEGRAM_ADMIN_IDS || "")
+    .split(",")
+    .map(id => id.trim())
+    .filter(Boolean);
+
+  if (
+    !user ||
+    user.role !== "superadmin" ||
+    !adminIds.includes(user.telegramId)
+  ) {
     return res.status(403).json({ error: "Forbidden" });
   }
 
