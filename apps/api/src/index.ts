@@ -8,6 +8,7 @@ import adminRoutes from "./routes/admin";
 import { db } from "./config/db";
 import authRoutes from "./routes/auth";
 import accountRoutes from "./routes/account";
+import campaignsRoutes from "./routes/campaigns";
 
 const app = express();
 
@@ -71,6 +72,7 @@ app.get("/health", async (req, res) => {
 
 app.use("/api/auth", authRoutes);
 app.use("/api/account", accountRoutes);
+app.use("/api/campaigns", campaignsRoutes);
 
 app.use((req, res) => {
   res.status(404).json({ error: "Route not found" });
