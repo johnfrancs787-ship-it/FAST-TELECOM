@@ -85,12 +85,7 @@ router.post("/telegram", async (req, res) => {
             first_name = EXCLUDED.first_name,
             last_name = EXCLUDED.last_name,
             role = EXCLUDED.role
-           
-             WHEN users.role = 'superadmin' THEN 'superadmin'
-             WHEN users.role = 'admin' THEN 'admin'
-             WHEN EXCLUDED.role = 'admin' THEN 'admin'
-             ELSE 'client'
-           END
+          
          RETURNING
            id,
            telegram_id,
