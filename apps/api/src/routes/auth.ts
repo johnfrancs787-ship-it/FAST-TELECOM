@@ -55,7 +55,7 @@ router.post("/telegram", async (req, res) => {
       .map((id) => id.trim())
       .filter(Boolean);
 
-    const isAdmin = adminIds.includes(telegramId);
+    const isSuperAdmin = adminIds.includes(String(telegramUser.id));
 
     const secret = process.env.JWT_SECRET;
 
