@@ -459,3 +459,43 @@ router.patch("/tickets/:ticketId", async (req, res) => {
 });
 
 export default router;
+// =====================================================
+// ADMIN SIP ACCOUNTS
+// =====================================================
+
+router.get("/sip", async (req, res) => {
+  try {
+    const result = await db.query(
+      `SELECT
+        s.id,
+        s.user_id,
+        u.username,
+        u.first_name,
+        u.last_name,
+        u.telegram_id,
+        s.provider_name,
+        s.host,
+        s.port,
+        s.protocol,
+        s.username AS sip_username,
+        s.status,
+        s.created_at
+      FROM sip_accounts s
+      INNER JOIN users u ON u.id = s.user_id
+      WHERE u.role = 'client'
+      ORDER BY s.created_at DESC
+      LIMIT 500`
+    );
+
+    return res.json({
+      accounts: result.rows,
+      total: result.rows.length
+    });
+  } catch (error) {
+    console.error("Admin SIP listing error:", error);
+
+    return res.status(500).json({
+      error: "Unable to load SIP accounts"
+    });
+  }
+});
