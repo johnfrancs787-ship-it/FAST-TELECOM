@@ -1,5 +1,5 @@
 
-import { Router } from "express";
+import { Router, Response } from "express";
 import { db } from "../config/db";
 import { authenticate } from "../middleware/auth";
 
@@ -7,7 +7,11 @@ const router = Router();
 
 router.use(authenticate);
 
-function getUserId(res: any): number {
+// =====================================================
+// HELPERS
+// =====================================================
+
+function getUserId(res: Response): number {
   return Number(res.locals.user.id);
 }
 
@@ -17,13 +21,15 @@ function parseId(value: unknown): number | null {
 }
 
 function validName(value: unknown): value is string {
-  return typeof value === "string" &&
+  return (
+    typeof value === "string" &&
     value.trim().length >= 2 &&
-    value.trim().length <= 150;
+    value.trim().length <= 150
+  );
 }
 
 // =====================================================
-// LIST CLIENT CAMPAIGNS
+// LIST CAMPAIGNS
 // GET /api/campaigns
 // =====================================================
 
@@ -65,7 +71,8 @@ router.post("/", async (req, res) => {
   const name = req.body?.name;
   const description = req.body?.description ?? null;
   const campaignType = req.body?.campaignType ?? "standard";
-  const sipAccountId = req.body?.sipAccountId ?? null;
+  const rawSipAccountId = req.body?.sipAccountId ?? null;
+
   const maxConcurrentCalls = Number(
     req.body?.maxConcurrentCalls ?? 1
   );
@@ -94,30 +101,36 @@ router.post("/", async (req, res) => {
 
   if (
     description !== null &&
-    (typeof description !== "string" || description.length > 5000)
+    (typeof description !== "string" ||
+      description.length > 5000)
   ) {
     return res.status(400).json({
       error: "Invalid campaign description"
     });
   }
 
+  let sipAccountId: number | null = null;
+
+  if (rawSipAccountId !== null) {
+    sipAccountId = parseId(rawSipAccountId);
+
+    if (!sipAccountId) {
+      return res.status(400).json({
+        error: "Invalid SIP account ID"
+      });
+    }
+  }
+
   try {
     const userId = getUserId(res);
 
     if (sipAccountId !== null) {
-      const sipId = parseId(sipAccountId);
-
-      if (!sipId) {
-        return res.status(400).json({
-          error: "Invalid SIP account ID"
-        });
-      }
-
       const sip = await db.query(
         `SELECT id
          FROM sip_accounts
-         WHERE id = $1 AND user_id = $2`,
-        [sipId, userId]
+         WHERE id = $1
+           AND user_id = $2`,
+        [sipAccountId, userId]
       );
 
       if (!sip.rows.length) {
@@ -161,7 +174,7 @@ router.post("/", async (req, res) => {
 });
 
 // =====================================================
-// GET CAMPAIGN DETAILS
+// CAMPAIGN DETAILS
 // GET /api/campaigns/:id
 // =====================================================
 
@@ -179,7 +192,8 @@ router.get("/:id", async (req, res) => {
     const campaign = await db.query(
       `SELECT *
        FROM campaigns
-       WHERE id = $1 AND user_id = $2`,
+       WHERE id = $1
+         AND user_id = $2`,
       [campaignId, userId]
     );
 
@@ -241,7 +255,6 @@ router.get("/:id", async (req, res) => {
 // =====================================================
 // ADD CONSENTED CONTACTS
 // POST /api/campaigns/:id/recipients
-// Body: { contactIds: [1, 2, 3] }
 // =====================================================
 
 router.post("/:id/recipients", async (req, res) => {
@@ -264,11 +277,13 @@ router.post("/:id/recipients", async (req, res) => {
     });
   }
 
-  const ids = [...new Set(
-    contactIds.map(parseId).filter(
-      (id: number | null): id is number => id !== null
+  const ids = [
+    ...new Set(
+      contactIds.map(parseId).filter(
+        (id: number | null): id is number => id !== null
+      )
     )
-  )];
+  ];
 
   if (ids.length !== contactIds.length) {
     return res.status(400).json({
@@ -276,23 +291,27 @@ router.post("/:id/recipients", async (req, res) => {
     });
   }
 
-  const client = await db.connect();
+  let client;
 
   try {
     const userId = getUserId(res);
+
+    client = await db.connect();
 
     await client.query("BEGIN");
 
     const campaign = await client.query(
       `SELECT id, status
        FROM campaigns
-       WHERE id = $1 AND user_id = $2
+       WHERE id = $1
+         AND user_id = $2
        FOR UPDATE`,
       [campaignId, userId]
     );
 
     if (!campaign.rows.length) {
       await client.query("ROLLBACK");
+
       return res.status(404).json({
         error: "Campaign not found"
       });
@@ -300,6 +319,7 @@ router.post("/:id/recipients", async (req, res) => {
 
     if (campaign.rows[0].status !== "draft") {
       await client.query("ROLLBACK");
+
       return res.status(409).json({
         error: "Only draft campaigns can receive new contacts"
       });
@@ -317,6 +337,7 @@ router.post("/:id/recipients", async (req, res) => {
 
     if (contacts.rows.length !== ids.length) {
       await client.query("ROLLBACK");
+
       return res.status(400).json({
         error: "Some contacts are missing valid consent or are suppressed"
       });
@@ -333,7 +354,11 @@ router.post("/:id/recipients", async (req, res) => {
          )
          VALUES ($1, $2, $3)
          ON CONFLICT (campaign_id, contact_id) DO NOTHING`,
-        [campaignId, contact.id, contact.phone_number]
+        [
+          campaignId,
+          contact.id,
+          contact.phone_number
+        ]
       );
 
       added += result.rowCount ?? 0;
@@ -359,21 +384,27 @@ router.post("/:id/recipients", async (req, res) => {
       requested: ids.length
     });
   } catch (error) {
-    await client.query("ROLLBACK");
+    if (client) {
+      try {
+        await client.query("ROLLBACK");
+      } catch (rollbackError) {
+        console.error("Campaign rollback error:", rollbackError);
+      }
+    }
+
     console.error("Campaign recipient error:", error);
 
     return res.status(500).json({
       error: "Unable to add campaign contacts"
     });
   } finally {
-    client.release();
+    client?.release();
   }
 });
 
 // =====================================================
 // PAUSE OR CANCEL CAMPAIGN
 // PATCH /api/campaigns/:id/status
-// Body: { status: "paused" | "cancelled" }
 // =====================================================
 
 router.patch("/:id/status", async (req, res) => {
@@ -392,10 +423,16 @@ router.patch("/:id/status", async (req, res) => {
     });
   }
 
+  let client;
+
   try {
     const userId = getUserId(res);
 
-    const result = await db.query(
+    client = await db.connect();
+
+    await client.query("BEGIN");
+
+    const result = await client.query(
       `UPDATE campaigns
        SET status = $1,
            updated_at = NOW()
@@ -407,12 +444,14 @@ router.patch("/:id/status", async (req, res) => {
     );
 
     if (!result.rows.length) {
+      await client.query("ROLLBACK");
+
       return res.status(404).json({
         error: "Campaign not found or cannot be updated"
       });
     }
 
-    await db.query(
+    await client.query(
       `INSERT INTO campaign_events (
          campaign_id,
          event_type,
@@ -426,15 +465,28 @@ router.patch("/:id/status", async (req, res) => {
       ]
     );
 
+    await client.query("COMMIT");
+
     return res.json({
       message: `Campaign ${status}`,
       campaign: result.rows[0]
     });
   } catch (error) {
+    if (client) {
+      try {
+        await client.query("ROLLBACK");
+      } catch (rollbackError) {
+        console.error("Campaign status rollback error:", rollbackError);
+      }
+    }
+
     console.error("Campaign status error:", error);
+
     return res.status(500).json({
       error: "Unable to update campaign"
     });
+  } finally {
+    client?.release();
   }
 });
 
