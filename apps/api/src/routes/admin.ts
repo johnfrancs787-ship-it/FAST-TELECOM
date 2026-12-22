@@ -850,4 +850,56 @@ router.get("/sip", async (_req, res) => {
 // EXPORT ROUTER
 // =====================================================
 
+
+// =====================================================
+// ADMIN CAMPAIGNS
+// =====================================================
+
+router.get("/campaigns", async (_req, res) => {
+  try {
+    const result = await db.query(
+      `SELECT
+        c.id,
+        c.user_id,
+        c.name,
+        c.description,
+        c.campaign_type,
+        c.status,
+        c.total_contacts,
+        c.total_calls,
+        c.answered_calls,
+        c.failed_calls,
+        c.pressed_one_calls,
+        c.max_concurrent_calls,
+        c.scheduled_at,
+        c.started_at,
+        c.completed_at,
+        c.created_at,
+        c.updated_at,
+        u.username AS client_username,
+        u.first_name AS client_first_name,
+        u.last_name AS client_last_name,
+        u.telegram_id AS client_telegram_id,
+        s.provider_name AS sip_provider
+       FROM campaigns c
+       INNER JOIN users u ON u.id = c.user_id
+       LEFT JOIN sip_accounts s ON s.id = c.sip_account_id
+       WHERE u.role = 'client'
+       ORDER BY c.created_at DESC
+       LIMIT 500`
+    );
+
+    return res.json({
+      campaigns: result.rows,
+      total: result.rows.length
+    });
+  } catch (error) {
+    console.error("Admin campaign listing error:", error);
+
+    return res.status(500).json({
+      error: "Unable to load campaigns"
+    });
+  }
+});
+
 export default router;
