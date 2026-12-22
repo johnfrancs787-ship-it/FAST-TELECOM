@@ -10,6 +10,7 @@ import authRoutes from "./routes/auth";
 import accountRoutes from "./routes/account";
 import campaignsRoutes from "./routes/campaigns";
 import p1Routes from "./routes/p1";
+import didRoutes from "./routes/did";
 
 const app = express();
 
@@ -75,6 +76,7 @@ app.use("/api/auth", authRoutes);
 app.use("/api/account", accountRoutes);
 app.use("/api/campaigns", campaignsRoutes);
 app.use("/api/p1", p1Routes);
+app.use("/api/did", didRoutes);
 
 app.use((req, res) => {
   res.status(404).json({ error: "Route not found" });
