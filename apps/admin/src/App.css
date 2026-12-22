@@ -1385,3 +1385,236 @@ select:focus-visible {
     animation-iteration-count: 1 !important;
   }
 }
+
+/* =====================================================
+   FST-CALL — NAVIGATION ADMINISTRATION
+===================================================== */
+
+.admin-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 13px;
+  overflow-y: auto;
+}
+
+.admin-nav-section {
+  display: grid;
+  gap: 5px;
+}
+
+.admin-section-caption {
+  margin: 17px 10px 7px;
+  color: #737d96;
+  font-size: 9px;
+  letter-spacing: 1.5px;
+}
+
+.admin-nav-item {
+  width: 100%;
+  min-height: 43px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+}
+
+.admin-nav-item.active {
+  border-color: #254b60;
+  background: linear-gradient(105deg, #142a38, #172033);
+  color: #ffffff;
+}
+
+.admin-nav-item.active svg {
+  color: #55d6ff;
+}
+
+.admin-nav-item:hover {
+  border-color: #263c50;
+  background: #141d2c;
+}
+
+.admin-navigation-security {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 12px 4px 5px;
+  padding: 11px;
+  border: 1px solid #24463f;
+  border-radius: 10px;
+  background: #10211f;
+  color: #9ce5cf;
+  font-size: 10px;
+}
+
+/* =====================================================
+   FST-CALL — NOUVELLES RUBRIQUES ADMIN
+===================================================== */
+
+.admin-service-page {
+  min-height: 420px;
+  margin-top: 0;
+  padding: 24px;
+}
+
+.admin-service-page .admin-panel-heading {
+  align-items: center;
+  padding-bottom: 20px;
+  border-bottom: 1px solid #292f45;
+}
+
+.admin-service-page .admin-panel-heading h2 {
+  font-size: 20px;
+  color: #f4f7fc;
+}
+
+.admin-service-page .admin-panel-heading p {
+  max-width: 620px;
+  line-height: 1.7;
+}
+
+.admin-service-icon {
+  display: grid;
+  width: 58px;
+  height: 58px;
+  flex: 0 0 auto;
+  place-items: center;
+  border: 1px solid #24506a;
+  border-radius: 16px;
+  background: linear-gradient(145deg, #142f40, #142033);
+  color: #55d6ff;
+  box-shadow: 0 5px 20px #0003;
+}
+
+.admin-service-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 13px;
+  margin-top: 22px;
+}
+
+.admin-service-card {
+  display: flex;
+  min-height: 85px;
+  align-items: center;
+  gap: 13px;
+  padding: 17px;
+  border: 1px solid #29344b;
+  border-radius: 12px;
+  background: linear-gradient(145deg, #171d30, #111727);
+  transition: border-color 150ms ease, transform 150ms ease;
+}
+
+.admin-service-card:hover {
+  transform: translateY(-2px);
+  border-color: #34718d;
+}
+
+.admin-service-card-icon {
+  display: grid;
+  width: 39px;
+  height: 39px;
+  flex: 0 0 auto;
+  place-items: center;
+  border: 1px solid #28536a;
+  border-radius: 11px;
+  background: #142c3b;
+  color: #55d6ff;
+}
+
+.admin-service-card strong {
+  color: #e8edf6;
+  font-size: 12px;
+  font-weight: 650;
+  line-height: 1.5;
+}
+
+.admin-service-notice {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  margin-top: 22px;
+  padding: 16px;
+  border: 1px solid #28475a;
+  border-radius: 11px;
+  background: #111f2c;
+  color: #55d6ff;
+}
+
+.admin-service-notice > svg {
+  flex: 0 0 auto;
+  margin-top: 2px;
+}
+
+.admin-service-notice strong {
+  display: block;
+  color: #dcecf5;
+  font-size: 11px;
+}
+
+.admin-service-notice p {
+  margin: 6px 0 0;
+  color: #929fb0;
+  font-size: 10px;
+  line-height: 1.7;
+}
+
+/* =====================================================
+   FST-CALL — RESPONSIVE ADMIN
+===================================================== */
+
+@media (max-width: 760px) {
+  .admin-nav {
+    padding-top: 8px;
+  }
+
+  .admin-navigation-security {
+    margin-top: 8px;
+  }
+
+  .admin-service-page {
+    padding: 17px 13px;
+  }
+
+  .admin-service-page .admin-panel-heading {
+    align-items: flex-start;
+  }
+
+  .admin-service-page .admin-panel-heading h2 {
+    font-size: 17px;
+  }
+
+  .admin-service-icon {
+    width: 45px;
+    height: 45px;
+    border-radius: 12px;
+  }
+
+  .admin-service-grid {
+    grid-template-columns: 1fr;
+    gap: 9px;
+    margin-top: 16px;
+  }
+
+  .admin-service-card {
+    min-height: 69px;
+    padding: 12px;
+  }
+
+  .admin-service-notice {
+    margin-top: 16px;
+    padding: 13px;
+  }
+}
+
+@media (max-width: 380px) {
+  .admin-service-page .admin-panel-heading {
+    gap: 8px;
+  }
+
+  .admin-service-page .admin-panel-heading h2 {
+    font-size: 15px;
+  }
+
+  .admin-service-card strong {
+    font-size: 11px;
+  }
+}
