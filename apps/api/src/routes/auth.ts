@@ -8,7 +8,13 @@ const router = Router();
 
 router.post("/telegram", async (req, res) => {
   try {
-    const { initData } = req.body;
+    const initData = req.body?.initData;
+
+    if (typeof initData !== "string" || !initData.trim()) {
+      return res.status(400).json({
+        error: "Telegram initData is required"
+      });
+    }
 
     const verified = verifyTelegramInitData(initData);
 
@@ -18,66 +24,130 @@ router.post("/telegram", async (req, res) => {
       });
     }
 
-    const telegramUser = JSON.parse(verified.user);
+    let telegramUser: {
+      id: number;
+      username?: string;
+      first_name?: string;
+      last_name?: string;
+    };
+
+    try {
+      telegramUser = JSON.parse(verified.user);
+    } catch {
+      return res.status(401).json({
+        error: "Invalid Telegram user data"
+      });
+    }
+
+    if (
+      !Number.isSafeInteger(telegramUser.id) ||
+      telegramUser.id <= 0
+    ) {
+      return res.status(401).json({
+        error: "Invalid Telegram user ID"
+      });
+    }
+
+    const telegramId = String(telegramUser.id);
 
     const adminIds = (process.env.TELEGRAM_ADMIN_IDS || "")
       .split(",")
-      .map(id => id.trim())
+      .map((id) => id.trim())
       .filter(Boolean);
 
-    const isAdmin = adminIds.includes(String(telegramUser.id));
-
-    const result = await db.query(
-      `INSERT INTO users
-       (telegram_id, username, first_name, last_name, role)
-       VALUES ($1, $2, $3, $4, $5)
-       ON CONFLICT (telegram_id)
-       DO UPDATE SET
-         username = EXCLUDED.username,
-         first_name = EXCLUDED.first_name,
-         last_name = EXCLUDED.last_name,
-         role = CASE
-           WHEN users.role = 'superadmin' THEN 'superadmin'
-           WHEN EXCLUDED.role = 'admin' THEN 'admin'
-           WHEN users.role = 'admin' THEN 'client'
-           ELSE users.role
-         END
-       RETURNING id, telegram_id, username, first_name, role`,
-      [
-        String(telegramUser.id),
-        telegramUser.username || null,
-        telegramUser.first_name || null,
-        telegramUser.last_name || null,
-        isAdmin ? "admin" : "client"
-      ]
-    );
-
-    const user = result.rows[0];
-
-    if (!user) {
-      return res.status(500).json({ error: "Account error" });
-    }
-
-    if (user.role === "client") {
-      await db.query(
-        `INSERT INTO wallets (user_id, wallet_type)
-         VALUES ($1, 'main'), ($1, 'sms'), ($1, 'phone')
-         ON CONFLICT (user_id, wallet_type) DO NOTHING`,
-        [user.id]
-      );
-    }
+    const isAdmin = adminIds.includes(telegramId);
 
     const secret = process.env.JWT_SECRET;
-    if (!secret) throw new Error("JWT_SECRET missing");
+
+    if (!secret || secret.length < 32) {
+      throw new Error("JWT_SECRET is missing or too short");
+    }
+
+    const client = await db.connect();
+
+    let user;
+
+    try {
+      await client.query("BEGIN");
+
+      const result = await client.query(
+        `INSERT INTO users (
+           telegram_id,
+           username,
+           first_name,
+           last_name,
+           role
+         )
+         VALUES ($1, $2, $3, $4, $5)
+         ON CONFLICT (telegram_id)
+         DO UPDATE SET
+           username = EXCLUDED.username,
+           first_name = EXCLUDED.first_name,
+           last_name = EXCLUDED.last_name,
+           role = CASE
+             WHEN users.role = 'superadmin' THEN 'superadmin'
+             WHEN users.role = 'admin' THEN 'admin'
+             WHEN EXCLUDED.role = 'admin' THEN 'admin'
+             ELSE 'client'
+           END
+         RETURNING
+           id,
+           telegram_id,
+           username,
+           first_name,
+           role`,
+        [
+          telegramId,
+          telegramUser.username || null,
+          telegramUser.first_name || null,
+          telegramUser.last_name || null,
+          isAdmin ? "admin" : "client"
+        ]
+      );
+
+      user = result.rows[0];
+
+      if (!user) {
+        throw new Error("Unable to create or retrieve user");
+      }
+
+      if (user.role === "client") {
+        await client.query(
+          `INSERT INTO wallets (user_id, wallet_type)
+           VALUES
+             ($1, 'main'),
+             ($1, 'sms'),
+             ($1, 'phone')
+           ON CONFLICT (user_id, wallet_type) DO NOTHING`,
+          [user.id]
+        );
+      }
+
+      await client.query("COMMIT");
+    } catch (error) {
+      try {
+        await client.query("ROLLBACK");
+      } catch (rollbackError) {
+        console.error("Telegram auth rollback error:", rollbackError);
+      }
+
+      throw error;
+    } finally {
+      client.release();
+    }
 
     const token = jwt.sign(
       {
-        id: user.id,
+        id: Number(user.id),
         telegramId: String(user.telegram_id),
         role: user.role
       },
       secret,
-      { expiresIn: "12h" }
+      {
+        algorithm: "HS256",
+        expiresIn: "12h",
+        issuer: "fst-call-api"
+      }
     );
 
     return res.json({
@@ -91,7 +161,10 @@ router.post("/telegram", async (req, res) => {
     });
   } catch (error) {
     console.error("Telegram auth error:", error);
-    return res.status(500).json({ error: "Authentication failed" });
+
+    return res.status(500).json({
+      error: "Authentication failed"
+    });
   }
 });
 
