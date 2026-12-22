@@ -1,4 +1,3 @@
-
 import { Request, Response, NextFunction } from "express";
 import jwt from "jsonwebtoken";
 
@@ -8,13 +7,11 @@ export interface SessionUser {
   role: string;
 }
 
-declare global {
-  namespace Express {
-    interface Locals {
-      user?: SessionUser;
-    }
-  }
-}
+type TokenPayload = jwt.JwtPayload & {
+  id: number;
+  telegramId: string;
+  role: string;
+};
 
 export function authenticate(
   req: Request,
@@ -32,33 +29,44 @@ export function authenticate(
     const match = authorization.match(/^Bearer\s+(\S+)$/i);
 
     if (!match) {
-      return res.status(401).json({ error: "Invalid authorization header" });
+      return res.status(401).json({
+        error: "Invalid authorization header"
+      });
     }
 
     const decoded = jwt.verify(match[1], secret, {
-      algorithms: ["HS256"]
+      algorithms: ["HS256"],
+      issuer: "fst-call-api"
     });
 
+    if (typeof decoded !== "object" || decoded === null) {
+      return res.status(401).json({ error: "Invalid session" });
+    }
+
+    const payload = decoded as TokenPayload;
+
     if (
-      typeof decoded !== "object" ||
-      decoded === null ||
-      !Number.isSafeInteger(decoded.id) ||
-      decoded.id <= 0 ||
-      typeof decoded.telegramId !== "string" ||
-      typeof decoded.role !== "string"
+      !Number.isSafeInteger(payload.id) ||
+      payload.id <= 0 ||
+      typeof payload.telegramId !== "string" ||
+      typeof payload.role !== "string"
     ) {
-      return res.status(401).json({ error: "Invalid session payload" });
+      return res.status(401).json({
+        error: "Invalid session payload"
+      });
     }
 
     res.locals.user = {
-      id: decoded.id,
-      telegramId: decoded.telegramId,
-      role: decoded.role
+      id: payload.id,
+      telegramId: payload.telegramId,
+      role: payload.role
     };
 
     return next();
-  } catch (error) {
-    return res.status(401).json({ error: "Invalid or expired session" });
+  } catch {
+    return res.status(401).json({
+      error: "Invalid or expired session"
+    });
   }
 }
 
@@ -67,7 +75,7 @@ export function requireAdmin(
   res: Response,
   next: NextFunction
 ) {
-  const user = res.locals.user;
+  const user = res.locals.user as SessionUser | undefined;
 
   if (!user || !["admin", "superadmin"].includes(user.role)) {
     return res.status(403).json({ error: "Forbidden" });
