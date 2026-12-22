@@ -198,6 +198,12 @@ export default function AdminServicePages({ page, token }: Props) {
   const [error, setError] = useState("");
   const [search, setSearch] = useState("");
   const [refreshVersion, setRefreshVersion] = useState(0);
+  const [campaigns, setCampaigns] = useState<Campaign[]>([]);
+  const [campaignTotal, setCampaignTotal] = useState(0);
+  const [campaignLoading, setCampaignLoading] = useState(false);
+  const [campaignError, setCampaignError] = useState("");
+  const [campaignSearch, setCampaignSearch] = useState("");
+  const [campaignRefreshVersion, setCampaignRefreshVersion] = useState(0);
 
   useEffect(() => {
     if (page !== "sip" || !token) return;
@@ -214,6 +220,62 @@ export default function AdminServicePages({ page, token }: Props) {
             Authorization: `Bearer ${token}`,
           },
         });
+
+  useEffect(() => {
+    if (page !== "campaigns" || !token) return;
+
+    let active = true;
+
+    const loadCampaigns = async () => {
+    setCampaignLoading(true);
+    setCampaignError("");
+
+    try {
+      const response = await fetch(
+        `${apiBase}/api/admin/campaigns`,
+        {
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        }
+      );
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.error || "Erreur de chargement");
+      }
+
+      if (active) {
+        setCampaigns(data.campaigns || []);
+        setCampaignTotal(data.total || 0);
+      }
+    } catch (error) {
+      if (active) {
+        setCampaignError(
+          error instanceof Error
+            ? error.message
+            : "Impossible de charger les campagnes"
+        );
+      }
+    } finally {
+      if (active) setCampaignLoading(false);
+    }
+  };
+
+  loadCampaigns();
+
+  return () => {
+    active = false;
+  };
+}, [page, token, campaignRefreshVersion]);
+
+  loadCampaigns();
+
+  return () => {
+    active = false;
+  };
+}, [page, token, campaignRefreshVersion]);
 
         const data = await response.json();
 
