@@ -1,5 +1,5 @@
 
-import { Router, Request, Response } from "express";
+import { Router, Response } from "express";
 import { db } from "../config/db";
 import { authenticate } from "../middleware/auth";
 
@@ -27,7 +27,7 @@ function validateWebhook(value: unknown): string | null {
   }
 
   try {
-    const url = new URL(value);
+    const url = new URL(value.trim());
 
     if (url.protocol !== "https:") return null;
     if (url.username || url.password) return null;
@@ -51,7 +51,9 @@ async function getOwnedP1Campaign(campaignId: number, userId: number) {
   const result = await db.query(
     `SELECT id, user_id, campaign_type, status
      FROM campaigns
-     WHERE id = $1 AND user_id = $2 AND campaign_type = 'p1'
+     WHERE id = $1
+       AND user_id = $2
+       AND campaign_type = 'p1'
      LIMIT 1`,
     [campaignId, userId]
   );
@@ -66,13 +68,17 @@ router.get("/:campaignId/settings", async (req, res) => {
     const userId = getUserId(res);
 
     if (!campaignId || !Number.isSafeInteger(userId) || userId <= 0) {
-      return res.status(400).json({ error: "Invalid campaign or user ID" });
+      return res.status(400).json({
+        error: "Invalid campaign or user ID"
+      });
     }
 
     const campaign = await getOwnedP1Campaign(campaignId, userId);
 
     if (!campaign) {
-      return res.status(404).json({ error: "P1 campaign not found" });
+      return res.status(404).json({
+        error: "P1 campaign not found"
+      });
     }
 
     const result = await db.query(
@@ -98,7 +104,10 @@ router.get("/:campaignId/settings", async (req, res) => {
     });
   } catch (error) {
     console.error("P1 settings read error:", error);
-    return res.status(500).json({ error: "Unable to load P1 settings" });
+
+    return res.status(500).json({
+      error: "Unable to load P1 settings"
+    });
   }
 });
 
@@ -109,18 +118,8 @@ router.put("/:campaignId/settings", async (req, res) => {
     const userId = getUserId(res);
 
     if (!campaignId || !Number.isSafeInteger(userId) || userId <= 0) {
-      return res.status(400).json({ error: "Invalid campaign or user ID" });
-    }
-
-    const campaign = await getOwnedP1Campaign(campaignId, userId);
-
-    if (!campaign) {
-      return res.status(404).json({ error: "P1 campaign not found" });
-    }
-
-    if (["running", "completed", "cancelled"].includes(campaign.status)) {
-      return res.status(409).json({
-        error: "Settings cannot be changed in the current campaign status"
+      return res.status(400).json({
+        error: "Invalid campaign or user ID"
       });
     }
 
@@ -144,12 +143,16 @@ router.put("/:campaignId/settings", async (req, res) => {
       });
     }
 
-    if (!["fr", "en"].includes(language)) {
-      return res.status(400).json({ error: "Language must be fr or en" });
+    if (typeof language !== "string" || !["fr", "en"].includes(language)) {
+      return res.status(400).json({
+        error: "Language must be fr or en"
+      });
     }
 
     if (typeof repeatPrompt !== "boolean") {
-      return res.status(400).json({ error: "repeatPrompt must be boolean" });
+      return res.status(400).json({
+        error: "repeatPrompt must be boolean"
+      });
     }
 
     if (
@@ -162,8 +165,13 @@ router.put("/:campaignId/settings", async (req, res) => {
       });
     }
 
-    if (!["transfer", "record_interest", "webhook"].includes(actionOnPressOne)) {
-      return res.status(400).json({ error: "Invalid actionOnPressOne" });
+    if (
+      typeof actionOnPressOne !== "string" ||
+      !["transfer", "record_interest", "webhook"].includes(actionOnPressOne)
+    ) {
+      return res.status(400).json({
+        error: "Invalid actionOnPressOne"
+      });
     }
 
     let safeTransferNumber: string | null = null;
@@ -175,6 +183,7 @@ router.put("/:campaignId/settings", async (req, res) => {
           error: "A valid international transferNumber is required"
         });
       }
+
       safeTransferNumber = transferNumber;
     }
 
@@ -188,72 +197,126 @@ router.put("/:campaignId/settings", async (req, res) => {
       }
     }
 
-    const result = await db.query(
-      `INSERT INTO p1_campaign_settings (
-         campaign_id,
-         prompt_text,
-         language,
-         repeat_prompt,
-         max_prompt_repeats,
-         action_on_press_one,
-         transfer_number,
-         webhook_url,
-         updated_at
-       )
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, NOW())
-       ON CONFLICT (campaign_id)
-       DO UPDATE SET
-         prompt_text = EXCLUDED.prompt_text,
-         language = EXCLUDED.language,
-         repeat_prompt = EXCLUDED.repeat_prompt,
-         max_prompt_repeats = EXCLUDED.max_prompt_repeats,
-         action_on_press_one = EXCLUDED.action_on_press_one,
-         transfer_number = EXCLUDED.transfer_number,
-         webhook_url = EXCLUDED.webhook_url,
-         updated_at = NOW()
-       RETURNING
-         campaign_id,
-         prompt_text,
-         language,
-         repeat_prompt,
-         max_prompt_repeats,
-         action_on_press_one,
-         transfer_number,
-         webhook_url,
-         created_at,
-         updated_at`,
-      [
-        campaignId,
-        promptText.trim(),
-        language,
-        repeatPrompt,
-        maxPromptRepeats,
-        actionOnPressOne,
-        safeTransferNumber,
-        safeWebhookUrl
-      ]
-    );
+    const client = await db.connect();
 
-    await db.query(
-      `INSERT INTO campaign_events (campaign_id, event_type, event_data)
-       VALUES ($1, 'p1_settings_updated', $2::jsonb)`,
-      [
-        campaignId,
-        JSON.stringify({
+    try {
+      await client.query("BEGIN");
+
+      // Lock campaign while checking its status and saving settings.
+      const campaignResult = await client.query(
+        `SELECT id, status
+         FROM campaigns
+         WHERE id = $1
+           AND user_id = $2
+           AND campaign_type = 'p1'
+         FOR UPDATE`,
+        [campaignId, userId]
+      );
+
+      const campaign = campaignResult.rows[0];
+
+      if (!campaign) {
+        await client.query("ROLLBACK");
+
+        return res.status(404).json({
+          error: "P1 campaign not found"
+        });
+      }
+
+      if (["running", "completed", "cancelled"].includes(campaign.status)) {
+        await client.query("ROLLBACK");
+
+        return res.status(409).json({
+          error: "Settings cannot be changed in the current campaign status"
+        });
+      }
+
+      const result = await client.query(
+        `INSERT INTO p1_campaign_settings (
+           campaign_id,
+           prompt_text,
+           language,
+           repeat_prompt,
+           max_prompt_repeats,
+           action_on_press_one,
+           transfer_number,
+           webhook_url,
+           updated_at
+         )
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, NOW())
+         ON CONFLICT (campaign_id)
+         DO UPDATE SET
+           prompt_text = EXCLUDED.prompt_text,
+           language = EXCLUDED.language,
+           repeat_prompt = EXCLUDED.repeat_prompt,
+           max_prompt_repeats = EXCLUDED.max_prompt_repeats,
+           action_on_press_one = EXCLUDED.action_on_press_one,
+           transfer_number = EXCLUDED.transfer_number,
+           webhook_url = EXCLUDED.webhook_url,
+           updated_at = NOW()
+         RETURNING
+           campaign_id,
+           prompt_text,
+           language,
+           repeat_prompt,
+           max_prompt_repeats,
+           action_on_press_one,
+           transfer_number,
+           webhook_url,
+           created_at,
+           updated_at`,
+        [
+          campaignId,
+          promptText.trim(),
           language,
+          repeatPrompt,
+          maxPromptRepeats,
           actionOnPressOne,
-          updatedBy: userId
-        })
-      ]
-    );
+          safeTransferNumber,
+          safeWebhookUrl
+        ]
+      );
 
-    return res.json({
-      success: true,
-      settings: result.rows[0]
-    });
+      await client.query(
+        `INSERT INTO campaign_events (
+           campaign_id,
+           event_type,
+           event_data
+         )
+         VALUES ($1, 'p1_settings_updated', $2::jsonb)`,
+        [
+          campaignId,
+          JSON.stringify({
+            language,
+            actionOnPressOne,
+            updatedBy: userId
+          })
+        ]
+      );
+
+      await client.query("COMMIT");
+
+      return res.json({
+        success: true,
+        settings: result.rows[0]
+      });
+    } catch (error) {
+      try {
+        await client.query("ROLLBACK");
+      } catch (rollbackError) {
+        console.error("P1 transaction rollback error:", rollbackError);
+      }
+
+      throw error;
+    } finally {
+      client.release();
+    }
   } catch (error) {
     console.error("P1 settings update error:", error);
-    return res.status(500).json({ error: "Unable to save P1 settings" });
+
+    return res.status(500).json({
+      error: "Unable to save P1 settings"
+    });
   }
 });
 
@@ -264,13 +327,17 @@ router.get("/:campaignId/responses", async (req, res) => {
     const userId = getUserId(res);
 
     if (!campaignId || !Number.isSafeInteger(userId) || userId <= 0) {
-      return res.status(400).json({ error: "Invalid campaign or user ID" });
+      return res.status(400).json({
+        error: "Invalid campaign or user ID"
+      });
     }
 
     const campaign = await getOwnedP1Campaign(campaignId, userId);
 
     if (!campaign) {
-      return res.status(404).json({ error: "P1 campaign not found" });
+      return res.status(404).json({
+        error: "P1 campaign not found"
+      });
     }
 
     const result = await db.query(
@@ -293,9 +360,15 @@ router.get("/:campaignId/responses", async (req, res) => {
     const totals = await db.query(
       `SELECT
          COUNT(*)::int AS total,
-         COUNT(*) FILTER (WHERE response = 'pressed_one')::int AS pressed_one,
-         COUNT(*) FILTER (WHERE response = 'no_input')::int AS no_input,
-         COUNT(*) FILTER (WHERE response = 'invalid_input')::int AS invalid_input
+         COUNT(*) FILTER (
+           WHERE response = 'pressed_one'
+         )::int AS pressed_one,
+         COUNT(*) FILTER (
+           WHERE response = 'no_input'
+         )::int AS no_input,
+         COUNT(*) FILTER (
+           WHERE response = 'invalid_input'
+         )::int AS invalid_input
        FROM p1_responses
        WHERE campaign_id = $1`,
       [campaignId]
@@ -308,7 +381,10 @@ router.get("/:campaignId/responses", async (req, res) => {
     });
   } catch (error) {
     console.error("P1 responses error:", error);
-    return res.status(500).json({ error: "Unable to load P1 responses" });
+
+    return res.status(500).json({
+      error: "Unable to load P1 responses"
+    });
   }
 });
 
