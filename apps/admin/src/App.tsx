@@ -569,7 +569,7 @@ function App() {
             </section>
           )}
            {!["overview", "clients", "tickets"].includes(page) && (
-            <AdminServicePages page={page} />
+            <AdminServicePages page={page} token={token} />
           )}
           <footer className="admin-footer">FST-CALL <span>·</span> Portail d’administration sécurisé</footer>
         </main>
