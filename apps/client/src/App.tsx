@@ -1611,7 +1611,11 @@ export default function App() {
       } catch (error) {
         if (!active) return;
 
-        setLoadError(error instanceof Error ? error.message : "Erreur de connexion.");
+        setLoadError(
+          error instanceof TypeError
+            ? "Impossible de joindre l’API. Vérifiez VITE_API_URL du site client et CLIENT_URL/CORS sur le service API."
+            : error instanceof Error ? error.message : "Erreur de connexion."
+        );
         setConnection("error");
       }
     }
@@ -1688,12 +1692,6 @@ export default function App() {
         </header>
 
         <main className="main-content">
-          <div className="holiday-lights" aria-hidden="true">
-            {Array.from({ length: 16 }, (_, index) => (
-              <span className={`holiday-bulb bulb-${index % 4}`} key={index} />
-            ))}
-          </div>
-
           {connection === "loading" && (
             <div className="connection-banner">Connexion à votre compte Telegram…</div>
           )}
