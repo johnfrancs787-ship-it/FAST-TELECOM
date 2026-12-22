@@ -1,6 +1,10 @@
 
 import { Router } from "express";
-import { createCipheriv, randomBytes } from "crypto";
+import {
+  createCipheriv,
+  createDecipheriv,
+  randomBytes
+} from "crypto";
 import { db } from "../config/db";
 import { authenticate } from "../middleware/auth";
 
@@ -24,9 +28,34 @@ function escapeHtml(value: unknown): string {
   });
 }
 
-function encryptSipPassword(password: string) {
+function decryptSipPassword(encrypted: {
+  ciphertext: string;
+  iv: string;
+  authTag: string;
+}): string {
   const secret = process.env.SIP_ENCRYPTION_KEY;
 
+  if (!secret || !/^[a-fA-F0-9]{64}$/.test(secret)) {
+    throw new Error("SIP encryption key is missing or invalid");
+  }
+
+  const decipher = createDecipheriv(
+    "aes-256-gcm",
+    Buffer.from(secret, "hex"),
+    Buffer.from(encrypted.iv, "hex")
+  );
+
+  decipher.setAuthTag(
+    Buffer.from(encrypted.authTag, "hex")
+  );
+
+  const decrypted = Buffer.concat([
+    decipher.update(Buffer.from(encrypted.ciphertext, "hex")),
+    decipher.final()
+  ]);
+
+  return decrypted.toString("utf8");
+}
   if (!secret || !/^[a-fA-F0-9]{64}$/.test(secret)) {
     throw new Error("SIP encryption key is missing or invalid");
   }
