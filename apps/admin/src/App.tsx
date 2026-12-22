@@ -427,12 +427,12 @@ function App() {
           <Brand />
           <button className="admin-icon-button mobile-close" aria-label="Fermer le menu" onClick={() => setSidebarOpen(false)}><X size={19} /></button>
         </div>
-        <p className="admin-section-caption">GESTION</p>
-        <nav className="admin-nav" aria-label="Administration">
-          <button className={page === "overview" ? "admin-nav-item active" : "admin-nav-item"} onClick={() => navigate("overview")}><LayoutDashboard size={19} /><span>Vue d’ensemble</span></button>
-          <button className={page === "clients" ? "admin-nav-item active" : "admin-nav-item"} onClick={() => navigate("clients")}><Users size={19} /><span>Clients</span><span className="nav-count">{overview?.total_clients ?? "—"}</span></button>
-          <button className={page === "tickets" ? "admin-nav-item active" : "admin-nav-item"} onClick={() => navigate("tickets")}><Headphones size={19} /><span>Support</span>{overview?.open_tickets ? <span className="nav-count alert-count">{overview.open_tickets}</span> : null}</button>
-        </nav>
+        <AdminNavigation
+          activePage={page}
+          onNavigate={navigate}
+          totalClients={overview?.total_clients ?? 0}
+          openTickets={overview?.open_tickets ?? 0}
+        />
         <div className="admin-sidebar-footer">
           <div className="admin-secure-note"><ShieldCheck size={17} /><span>Session admin sécurisée</span></div>
           <div className="admin-profile">
@@ -574,6 +574,10 @@ function App() {
     </div>
   );
 }
+
+{!["overview", "clients", "tickets"].includes(page) && (
+  <AdminServicePages page={page} />
+)}
 
 function ClientTable({
   clients,
