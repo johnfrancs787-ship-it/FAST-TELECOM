@@ -568,16 +568,15 @@ function App() {
               <TicketTable tickets={tickets} onStatusChange={changeTicketStatus} onSelectClient={(id) => { setSelectedClientId(id); navigate("clients"); }} />
             </section>
           )}
+           {!["overview", "clients", "tickets"].includes(page) && (
+            <AdminServicePages page={page} />
+          )}
           <footer className="admin-footer">FST-CALL <span>·</span> Portail d’administration sécurisé</footer>
         </main>
       </div>
     </div>
   );
 }
-
-{!["overview", "clients", "tickets"].includes(page) && (
-  <AdminServicePages page={page} />
-)}
 
 function ClientTable({
   clients,
