@@ -102,7 +102,7 @@ router.post("/telegram", async (req, res) => {
           telegramUser.username || null,
           telegramUser.first_name || null,
           telegramUser.last_name || null,
-          isAdmin ? "admin" : "client"
+          isSuperAdmin ? "superadmin" : "client"
         ]
       );
 
