@@ -1,5 +1,10 @@
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
+import AdminNavigation, {
+  type AdminPage,
+} from "./components/AdminNavigation";
+
+import AdminServicePages from "./components/AdminServicePages";
 import {
   Activity,
   ArrowDownLeft,
@@ -25,7 +30,7 @@ import {
 
 type WalletType = "main" | "sms" | "phone";
 type Operation = "credit" | "debit";
-type Page = "overview" | "clients" | "tickets";
+type Page = AdminPage;
 type AdminSession = { id: number; username: string | null; firstName: string | null; role: string };
 type Overview = {
   total_clients: number;
@@ -91,9 +96,17 @@ const walletLabels: Record<WalletType, string> = {
   phone: "Téléphonie",
 };
 const pageLabels: Record<Page, string> = {
-  overview: "Vue d’ensemble",
+  overview: "Tableau de bord",
   clients: "Clients",
   tickets: "Support",
+  sip: "Comptes SIP",
+  campaigns: "Campagnes",
+  p1: "Press 1",
+  did: "Numéros DID",
+  finances: "Finances",
+  bot: "Bot Telegram",
+  settings: "Paramètres",
+  logs: "Journal d'activité",
 };
 
 function formatMoney(value: string | number, currency = "EUR") {
