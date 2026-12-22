@@ -38,6 +38,31 @@ type SipAccount = {
   updated_at: string | null;
 };
 
+type Campaign = {
+  id: number;
+  user_id: number;
+  name: string;
+  description: string | null;
+  campaign_type: string;
+  status: string;
+  total_contacts: number;
+  total_calls: number;
+  answered_calls: number;
+  failed_calls: number;
+  pressed_one_calls: number;
+  max_concurrent_calls: number;
+  scheduled_at: string | null;
+  started_at: string | null;
+  completed_at: string | null;
+  created_at: string;
+  updated_at: string | null;
+  client_username: string | null;
+  client_first_name: string | null;
+  client_last_name: string | null;
+  client_telegram_id: string;
+  sip_provider: string | null;
+};
+
 type ServiceConfig = {
   title: string;
   description: string;
