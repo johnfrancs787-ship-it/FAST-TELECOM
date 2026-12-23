@@ -14,6 +14,7 @@ import accountRoutes from "./routes/account";
 import campaignsRoutes from "./routes/campaigns";
 import p1Routes from "./routes/p1";
 import didRoutes from "./routes/did";
+import clientNumbersRoutes from "./routes/clientNumbers";
 
 const app = express();
 
@@ -87,6 +88,7 @@ app.use("/api/account", accountRoutes);
 app.use("/api/campaigns", campaignsRoutes);
 app.use("/api/p1", p1Routes);
 app.use("/api/did", didRoutes);
+app.use("/api/account", clientNumbersRoutes);
 
 app.use((_req, res) => {
   res.status(404).json({
