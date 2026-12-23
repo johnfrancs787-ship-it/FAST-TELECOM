@@ -1,5 +1,3 @@
-cd apps/client
-npm install xlsx
 
 {
   "name": "fst-call-client",
@@ -16,7 +14,8 @@ npm install xlsx
     "vite": "^6.0.5",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
-    "lucide-react": "^0.468.0"
+    "lucide-react": "^0.468.0",
+    "xlsx": "^0.18.5"
   },
   "devDependencies": {
     "typescript": "^5.7.2",
