@@ -1,3 +1,5 @@
+cd apps/client
+npm install xlsx
 
 {
   "name": "fst-call-client",
