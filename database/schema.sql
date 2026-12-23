@@ -300,3 +300,56 @@ ON did_orders(user_id, created_at DESC);
 
 CREATE INDEX IF NOT EXISTS idx_did_assignments_user
 ON did_assignments(user_id, assigned_at DESC);
+
+
+-- =====================================================
+-- FST-CALL : CLI PERSONNELS ET DID CLIENTS
+-- Ajout sécurisé : ne supprime aucune donnée existante
+-- =====================================================
+
+-- Numéros personnels déclarés par les clients
+CREATE TABLE IF NOT EXISTS client_cli_numbers (
+    id BIGSERIAL PRIMARY KEY,
+    user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    phone_number VARCHAR(30) NOT NULL,
+    country VARCHAR(100),
+    status VARCHAR(20) NOT NULL DEFAULT 'pending'
+        CHECK (status IN ('pending', 'verified', 'rejected')),
+    verification_method VARCHAR(50),
+    verified_at TIMESTAMPTZ,
+    rejection_reason TEXT,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    UNIQUE (user_id, phone_number)
+);
+
+CREATE INDEX IF NOT EXISTS idx_client_cli_user
+ON client_cli_numbers(user_id);
+
+CREATE INDEX IF NOT EXISTS idx_client_cli_status
+ON client_cli_numbers(status);
+
+
+-- DID achetés ou attribués aux clients
+CREATE TABLE IF NOT EXISTS client_did_numbers (
+    id BIGSERIAL PRIMARY KEY,
+    user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    phone_number VARCHAR(30) NOT NULL UNIQUE,
+    country VARCHAR(100),
+    provider_name VARCHAR(150),
+    provider_reference VARCHAR(255),
+    purchase_price NUMERIC(12, 4),
+    currency VARCHAR(10) DEFAULT 'USD',
+    status VARCHAR(20) NOT NULL DEFAULT 'pending'
+        CHECK (status IN ('pending', 'active', 'suspended', 'released')),
+    purchased_at TIMESTAMPTZ,
+    expires_at TIMESTAMPTZ,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_client_did_user
+ON client_did_numbers(user_id);
+
+CREATE INDEX IF NOT EXISTS idx_client_did_status
+ON client_did_numbers(status);
