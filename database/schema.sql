@@ -353,3 +353,28 @@ ON client_did_numbers(user_id);
 
 CREATE INDEX IF NOT EXISTS idx_client_did_status
 ON client_did_numbers(status);
+
+
+-- =====================================================
+-- FST-CALL - SIP PROVIDER CLI CAPABILITIES
+-- =====================================================
+
+ALTER TABLE sip_accounts
+ADD COLUMN IF NOT EXISTS supports_custom_cli BOOLEAN
+NOT NULL DEFAULT FALSE;
+
+ALTER TABLE sip_accounts
+ADD COLUMN IF NOT EXISTS provider_cli VARCHAR(30);
+
+ALTER TABLE sip_accounts
+ADD COLUMN IF NOT EXISTS cli_capability_checked BOOLEAN
+NOT NULL DEFAULT FALSE;
+
+ALTER TABLE sip_accounts
+ADD COLUMN IF NOT EXISTS cli_capability_checked_at TIMESTAMPTZ;
+
+COMMENT ON COLUMN sip_accounts.supports_custom_cli IS
+'True only when the SIP provider confirms custom caller ID is allowed';
+
+COMMENT ON COLUMN sip_accounts.provider_cli IS
+'Authorized caller ID supplied by the SIP provider';
