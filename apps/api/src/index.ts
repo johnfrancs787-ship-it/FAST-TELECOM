@@ -1,11 +1,14 @@
+
 import "dotenv/config";
 import express from "express";
 import cors from "cors";
 import helmet from "helmet";
 import rateLimit from "express-rate-limit";
-import adminRoutes from "./routes/admin";
 
 import { db } from "./config/db";
+import { initializeDatabase } from "./config/initDatabase";
+
+import adminRoutes from "./routes/admin";
 import authRoutes from "./routes/auth";
 import accountRoutes from "./routes/account";
 import campaignsRoutes from "./routes/campaigns";
@@ -14,9 +17,13 @@ import didRoutes from "./routes/did";
 
 const app = express();
 
-const allowedOrigins = [process.env.CLIENT_URL, process.env.ADMIN_URL]
+const allowedOrigins = [
+  process.env.CLIENT_URL,
+  process.env.ADMIN_URL
+]
   .map((value) => {
     if (!value) return null;
+
     try {
       return new URL(value.trim()).origin;
     } catch {
@@ -30,12 +37,14 @@ app.use(helmet());
 app.use((req, res, next) => {
   if (req.path === "/api/auth/telegram") {
     const origin = req.get("origin") || "(none)";
+
     res.on("finish", () => {
       console.info(
         `[auth-diagnostic] ${req.method} ${req.path} origin=${origin} status=${res.statusCode} allow-origin=${res.getHeader("Access-Control-Allow-Origin") || "(none)"}`
       );
     });
   }
+
   next();
 });
 
@@ -56,13 +65,14 @@ app.use(rateLimit({
 
 app.use("/api/admin", adminRoutes);
 
-app.get("/health", async (req, res) => {
+app.get("/health", async (_req, res) => {
   try {
     await db.query("SELECT 1");
+
     res.json({
       status: "online",
       database: "connected",
-      platform: "Communication Platform"
+      platform: "FST-CALL"
     });
   } catch {
     res.status(503).json({
@@ -78,12 +88,33 @@ app.use("/api/campaigns", campaignsRoutes);
 app.use("/api/p1", p1Routes);
 app.use("/api/did", didRoutes);
 
-app.use((req, res) => {
-  res.status(404).json({ error: "Route not found" });
+app.use((_req, res) => {
+  res.status(404).json({
+    error: "Route not found"
+  });
 });
 
-const port = Number(process.env.PORT || 10000);
+async function startServer(): Promise<void> {
+  try {
+    // Vérifie PostgreSQL et initialise le schéma
+    // avant d'accepter les requêtes.
+    await db.query("SELECT 1");
+    await initializeDatabase();
 
-app.listen(port, "0.0.0.0", () => {
-  console.log(`API running on port ${port}`);
-});
+    const port = Number(process.env.PORT || 10000);
+
+    app.listen(port, "0.0.0.0", () => {
+      console.log(`FST-CALL API running on port ${port}`);
+    });
+  } catch (error) {
+    console.error(
+      "FST-CALL API startup failed:",
+      error
+    );
+
+    process.exitCode = 1;
+    await db.end();
+  }
+}
+
+void startServer();
