@@ -1,0 +1,88 @@
+
+name: Deploy FST-CALL SIP Engine to Vultr
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "services/sip-engine/**"
+      - ".github/workflows/deploy-vultr.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: vultr-sip-deployment
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Deploy SIP Engine
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Download repository
+        uses: actions/checkout@v4
+
+      - name: Check deployment files
+        run: |
+          test -d services/sip-engine || {
+            echo "ERROR: services/sip-engine directory is missing"
+            exit 1
+          }
+
+      - name: Configure SSH
+        env:
+          SSH_PRIVATE_KEY: ${{ secrets.VULTR_SSH_KEY }}
+          SSH_KNOWN_HOSTS: ${{ secrets.VULTR_KNOWN_HOSTS }}
+        run: |
+          set -eu
+          mkdir -p "$HOME/.ssh"
+          chmod 700 "$HOME/.ssh"
+
+          printf '%s\n' "$SSH_PRIVATE_KEY" > "$HOME/.ssh/vultr_key"
+          chmod 600 "$HOME/.ssh/vultr_key"
+
+          printf '%s\n' "$SSH_KNOWN_HOSTS" > "$HOME/.ssh/known_hosts"
+          chmod 600 "$HOME/.ssh/known_hosts"
+
+      - name: Test VPS connection
+        env:
+          VPS_HOST: ${{ secrets.VULTR_HOST }}
+          VPS_USER: ${{ secrets.VULTR_USER }}
+          VPS_PORT: ${{ secrets.VULTR_PORT }}
+        run: |
+          set -eu
+          ssh \
+            -i "$HOME/.ssh/vultr_key" \
+            -p "${VPS_PORT:-22}" \
+            -o BatchMode=yes \
+            "$VPS_USER@$VPS_HOST" \
+            "echo 'Vultr SSH connection OK'"
+
+      - name: Transfer SIP engine
+        env:
+          VPS_HOST: ${{ secrets.VULTR_HOST }}
+          VPS_USER: ${{ secrets.VULTR_USER }}
+          VPS_PORT: ${{ secrets.VULTR_PORT }}
+          RELEASE: ${{ github.sha }}
+        run: |
+          set -eu
+
+          ssh -i "$HOME/.ssh/vultr_key" \
+            -p "${VPS_PORT:-22}" \
+            "$VPS_USER@$VPS_HOST" \
+            "mkdir -p /opt/fstcall-sip/github-deploy/$RELEASE"
+
+          tar -czf - services/sip-engine | \
+            ssh -i "$HOME/.ssh/vultr_key" \
+              -p "${VPS_PORT:-22}" \
+              "$VPS_USER@$VPS_HOST" \
+              "tar -xzf - -C /opt/fstcall-sip/github-deploy/$RELEASE"
+
+      - name: Deployment result
+        run: |
+          echo "SIP engine files transferred to Vultr."
+          echo "Commit: $GITHUB_SHA"
