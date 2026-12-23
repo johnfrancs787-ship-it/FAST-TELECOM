@@ -15,6 +15,7 @@ import campaignsRoutes from "./routes/campaigns";
 import p1Routes from "./routes/p1";
 import didRoutes from "./routes/did";
 import clientNumbersRoutes from "./routes/clientNumbers";
+import sipCliRoutes from "./routes/sipCli";
 
 const app = express();
 
@@ -89,6 +90,7 @@ app.use("/api/campaigns", campaignsRoutes);
 app.use("/api/p1", p1Routes);
 app.use("/api/did", didRoutes);
 app.use("/api/account", clientNumbersRoutes);
+app.use("/api/account/sip-cli", sipCliRoutes);
 
 app.use((_req, res) => {
   res.status(404).json({
